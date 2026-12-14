@@ -118,7 +118,7 @@ const RolloutWeight = (() => {
         return "state";
     }
   }
-  function collect(out, line, seen) {
+  function collect(out, line, seen, maxMedia) {
     const kind = category(line),
       c = out.groups[kind];
     c.bytes += line.bytes;
@@ -133,17 +133,24 @@ const RolloutWeight = (() => {
       out.images.excluded += line.excluded;
       out.audio.excluded += line.audioExcluded;
       out.media.excluded += line.excluded + line.audioExcluded;
+      if (out.unclassified !== undefined) {
+        // A candidate string can be neither inline media nor a malformed
+        // media data URL. Its content and destination are never reported.
+        const rest = line.fields - line.candidates.length - line.excluded - line.audioExcluded;
+        if (rest < 0) failure("count");
+        out.unclassified += rest;
+      }
       let historyMask = 0,
         repeatMask = 0;
       for (const item of line.candidates) {
-        if (out.media.count >= MAX_MEDIA) failure("limit");
+        if (out.media.count >= maxMedia) failure("limit");
         // Separate the two families even when the encoded text is identical.
         const bit = item.audio ? 2 : 1,
           detail = item.audio ? out.audio : out.images;
         const key = bit + "|" + item.n + "|" + item.parts.join("");
         let entry = seen.get(key);
         if (!entry) {
-          entry = { n: 0, lastHistory: 0, rows: 0, audio: item.audio };
+          entry = { n: 0, lastHistory: 0, rows: 0, audio: item.audio, size: item.n };
           seen.set(key, entry);
         }
         const copies = ++entry.n;
@@ -257,6 +264,7 @@ const RolloutWeight = (() => {
     subtype: "",
     payload: false,
     candidates: [],
+    fields: 0,
     audioExcluded: 0,
     excluded: 0,
   });
@@ -278,12 +286,17 @@ const RolloutWeight = (() => {
   const S = 34,
     U = 92;
   class Reader {
-    constructor() {
+    constructor(mergeFile = null) {
+      // A multi-file comparison consumes the in-memory key counts once,
+      // immediately before clearing them. They never enter either report.
+      this.mergeFile = mergeFile;
+      this.maxMedia = mergeFile ? 1000000 : MAX_MEDIA;
       this.f = new Fingerprints();
       this.stack = [];
       this.mode = 0;
       this.row = newLine();
       this.report = createReport();
+      if (mergeFile) this.report.unclassified = 0;
       this.seen = new Map();
       this.queue = [];
       this.offset = 0;
@@ -293,6 +306,7 @@ const RolloutWeight = (() => {
       this.row.bad = true;
     }
     startString(kind, inside) {
+      if (kind === 4 || kind === 6) this.row.fields++;
       this.kind = kind;
       this.inside = inside;
       this.mode = 1;
@@ -509,7 +523,7 @@ const RolloutWeight = (() => {
       if (this.stack.length || !(this.mode === 0 || (this.mode === 2 && numberOK(this.num))))
         row.bad = true;
       if (row.candidates.length || this.queue.length) this.queue.push(row);
-      else collect(this.report, row, this.seen);
+      else collect(this.report, row, this.seen, this.maxMedia);
       this.row = newLine();
       this.stack.length = 0;
       this.mode = 0;
@@ -519,7 +533,7 @@ const RolloutWeight = (() => {
     }
     async flush() {
       await this.f.settle();
-      for (const r of this.queue) collect(this.report, r, this.seen);
+      for (const r of this.queue) collect(this.report, r, this.seen, this.maxMedia);
       this.queue.length = 0;
     }
     async write(buf) {
@@ -592,15 +606,19 @@ const RolloutWeight = (() => {
           if (checkpoints && v.rows === checkpoints) m.everyHistory++;
         }
       }
-      this.seen.clear();
-      this.f.clear();
-      if (
-        out.bytes !== this.offset ||
-        out.media.bytes > out.bytes ||
-        out.images.bytes + out.audio.bytes !== out.media.bytes
-      )
-        failure("count");
-      return out;
+      try {
+        if (
+          out.bytes !== this.offset ||
+          out.media.bytes > out.bytes ||
+          out.images.bytes + out.audio.bytes !== out.media.bytes
+        )
+          failure("count");
+        if (this.mergeFile) this.mergeFile(this.seen, out);
+        return out;
+      } finally {
+        this.seen.clear();
+        this.f.clear();
+      }
     }
   }
   return Object.freeze({ Reader, BLOCK, SLICE, MAX_BYTES });

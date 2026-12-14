@@ -277,11 +277,24 @@ summary {
 summary:hover {
   color: #186252;
 }
-.locate {
+.more {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 9px 20px;
   margin: 15px 0 26px;
   font-size: 0.88rem;
   color: #485958;
   line-height: 1.7;
+}
+.more > a {
+  color: #155c4c;
+  font-weight: 620;
+  text-underline-offset: 3px;
+}
+.locate {
+  min-width: 0;
 }
 .locate summary {
   font-weight: 570;
@@ -733,7 +746,7 @@ pre {
   .local {
     font-size: 0.785rem;
   }
-  .locate {
+  .more {
     margin: 10px 0 18px;
   }
   .samples {
@@ -860,7 +873,7 @@ pre {
   .intro,
   #drop,
   nav,
-  .locate,
+  .more,
   .tabs,
   .bridge button,
   footer,
@@ -964,11 +977,11 @@ pre {
 </div>
 <noscript><p class="warning">请启用 JavaScript，或使用仓库中的命令行版。</p></noscript>
 <div id="failure" class="warning" hidden role="alert"></div>
-<details class="locate"><summary>日志在哪里？选择前要注意什么？</summary>
+<div class="more"><details class="locate"><summary>日志在哪里？选择前要注意什么？</summary>
 <p>部分版本会把本机会话按年月日保存在 <code>~/.codex/sessions/</code> ，Windows 上常见于 <code>%USERPROFILE%\.codex\sessions\</code>。 自定义了 CODEX_HOME 就从该目录查找。选择自己有权处理、已经停止写入的 rollout 文件。不同客户端和设置可能不会留下这类文件。</p>
 <p>日志可能含有敏感内容。可先下载本页，断网后打开，或在仓库目录用 Node.js 24+ 运行 <code>node weigh.cjs -- example.jsonl.zst</code></p>
 <p>不选会话目录、数据库或诊断包。请勿把原始日志发给他人。清除统计会关闭读取线程并清空页面结果，不能保证物理内存立即抹除。</p>
-</details>
+</details><a id="together" href="https://tryu-ai.github.io/rollout-weight/together/zh/" rel="noreferrer">多份文件一起查重 ↗</a></div>
 <section id="studio" aria-label="文件构成">
 <div class="tabs">
 <div class="samples" role="group" aria-label="合成示例"><span>合成示例</span>
@@ -1140,7 +1153,7 @@ const RolloutWeight = (() => {
         return "state";
     }
   }
-  function collect(out, line, seen) {
+  function collect(out, line, seen, maxMedia) {
     const kind = category(line),
       c = out.groups[kind];
     c.bytes += line.bytes;
@@ -1155,17 +1168,24 @@ const RolloutWeight = (() => {
       out.images.excluded += line.excluded;
       out.audio.excluded += line.audioExcluded;
       out.media.excluded += line.excluded + line.audioExcluded;
+      if (out.unclassified !== undefined) {
+        // A candidate string can be neither inline media nor a malformed
+        // media data URL. Its content and destination are never reported.
+        const rest = line.fields - line.candidates.length - line.excluded - line.audioExcluded;
+        if (rest < 0) failure("count");
+        out.unclassified += rest;
+      }
       let historyMask = 0,
         repeatMask = 0;
       for (const item of line.candidates) {
-        if (out.media.count >= MAX_MEDIA) failure("limit");
+        if (out.media.count >= maxMedia) failure("limit");
         // Separate the two families even when the encoded text is identical.
         const bit = item.audio ? 2 : 1,
           detail = item.audio ? out.audio : out.images;
         const key = bit + "|" + item.n + "|" + item.parts.join("");
         let entry = seen.get(key);
         if (!entry) {
-          entry = { n: 0, lastHistory: 0, rows: 0, audio: item.audio };
+          entry = { n: 0, lastHistory: 0, rows: 0, audio: item.audio, size: item.n };
           seen.set(key, entry);
         }
         const copies = ++entry.n;
@@ -1279,6 +1299,7 @@ const RolloutWeight = (() => {
     subtype: "",
     payload: false,
     candidates: [],
+    fields: 0,
     audioExcluded: 0,
     excluded: 0,
   });
@@ -1300,12 +1321,17 @@ const RolloutWeight = (() => {
   const S = 34,
     U = 92;
   class Reader {
-    constructor() {
+    constructor(mergeFile = null) {
+      // A multi-file comparison consumes the in-memory key counts once,
+      // immediately before clearing them. They never enter either report.
+      this.mergeFile = mergeFile;
+      this.maxMedia = mergeFile ? 1000000 : MAX_MEDIA;
       this.f = new Fingerprints();
       this.stack = [];
       this.mode = 0;
       this.row = newLine();
       this.report = createReport();
+      if (mergeFile) this.report.unclassified = 0;
       this.seen = new Map();
       this.queue = [];
       this.offset = 0;
@@ -1315,6 +1341,7 @@ const RolloutWeight = (() => {
       this.row.bad = true;
     }
     startString(kind, inside) {
+      if (kind === 4 || kind === 6) this.row.fields++;
       this.kind = kind;
       this.inside = inside;
       this.mode = 1;
@@ -1531,7 +1558,7 @@ const RolloutWeight = (() => {
       if (this.stack.length || !(this.mode === 0 || (this.mode === 2 && numberOK(this.num))))
         row.bad = true;
       if (row.candidates.length || this.queue.length) this.queue.push(row);
-      else collect(this.report, row, this.seen);
+      else collect(this.report, row, this.seen, this.maxMedia);
       this.row = newLine();
       this.stack.length = 0;
       this.mode = 0;
@@ -1541,7 +1568,7 @@ const RolloutWeight = (() => {
     }
     async flush() {
       await this.f.settle();
-      for (const r of this.queue) collect(this.report, r, this.seen);
+      for (const r of this.queue) collect(this.report, r, this.seen, this.maxMedia);
       this.queue.length = 0;
     }
     async write(buf) {
@@ -1614,15 +1641,19 @@ const RolloutWeight = (() => {
           if (checkpoints && v.rows === checkpoints) m.everyHistory++;
         }
       }
-      this.seen.clear();
-      this.f.clear();
-      if (
-        out.bytes !== this.offset ||
-        out.media.bytes > out.bytes ||
-        out.images.bytes + out.audio.bytes !== out.media.bytes
-      )
-        failure("count");
-      return out;
+      try {
+        if (
+          out.bytes !== this.offset ||
+          out.media.bytes > out.bytes ||
+          out.images.bytes + out.audio.bytes !== out.media.bytes
+        )
+          failure("count");
+        if (this.mergeFile) this.mergeFile(this.seen, out);
+        return out;
+      } finally {
+        this.seen.clear();
+        this.f.clear();
+      }
     }
   }
   return Object.freeze({ Reader, BLOCK, SLICE, MAX_BYTES });

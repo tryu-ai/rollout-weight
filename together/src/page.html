@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="@@lang@@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f7f6ef">
+<link rel="icon" href="data:,">
+<title>@@title@@</title>
+<meta name="description" content="@@description@@">
+<link rel="canonical" href="@@url@@">
+<link rel="alternate" hreflang="en" href="@@base@@">
+<link rel="alternate" hreflang="zh-Hans" href="@@base@@zh/">
+<meta property="og:title" content="@@title@@">
+<meta property="og:description" content="@@description@@">
+<meta property="og:url" content="@@url@@">
+<meta property="og:image" content="@@base@@@@cover@@">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<style>@@sheet@@</style>
+</head>
+<body>
+<a class="skip" href="#local">[[跳到本机复核|Skip to local comparison]]</a>
+<header><div class="wrap line">
+<a class="name" href="@@single@@" rel="noreferrer"><svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><path d="M3 27l15 7 15-7M3 19l15 7 15-7" stroke="#288767" stroke-width="3" fill="none"/><path fill="#ff7840" d="M1 10 18 2l17 8-17 8Z"/></svg>Rollout Weight</a>
+<nav aria-label="[[页面导航|Navigation]]"><a href="#local">[[比较文件|My files]]</a><a id="offline" href="index.html" download="overlap-@@short@@.html">[[存离线版|Save offline]] ↓</a><a id="other" href="@@other@@" lang="@@otherlang@@">[[English|中文]]</a><a href="@@repo@@" rel="noreferrer">GitHub ↗</a></nav>
+</div></header>
+<main class="wrap">
+<section id="start">
+<div class="tag"><i></i>CODEX　/　[[跨文件复核|CROSS-FILE CHECK]]</div>
+<h1>[[单看不重复，合起来呢？|No repeats in any file. What about all three?]]</h1>
+<p class="lead">[[三份合成日志，每份 9,925 字节、12 张图。合在一起看，能多找出多少重复？|Three synthetic logs, each with 12 images and 9,925 bytes. Count the extra copies you only see together.]]</p>
+<noscript><p>[[需要启用 JavaScript。默认例子有 36 次写入，文件内重复 0 次，合并后重复 24 次。|Enable JavaScript to try the examples. In the first case, all 36 writes have zero repeats within files and 24 when combined.]]</p></noscript>
+<div class="line tests">
+<div class="cases" role="group" aria-label="[[切换三组样例|Choose a sample set]]">
+<button data-sample="shared" aria-pressed="true">[[同一批图|Same images]]</button>
+<button data-sample="separate" aria-pressed="false">[[全都不同|All distinct]]</button>
+<button data-sample="both" aria-pressed="false">[[两种重复|Both kinds]]</button>
+</div>
+<button class="link" id="fixtures" data-pack="@@pack@@">[[下载三组样例与答案|Get test files and answers]] ↓</button>
+</div>
+<div class="board">
+<div class="pictures">
+<div class="line"><h2>[[编号相同，编码相同|Same number, same encoding]]</h2><span class="badge">[[合成样例|DEMO]]</span></div>
+<div id="matrix" aria-hidden="true"></div>
+<div class="key">
+<span><b class="sw unique"></b>[[每种首次|First in set]]</span>
+<span><b class="sw within"></b>[[文件内重复|Within file]]</span>
+<span><b class="sw across"></b>[[跨文件新增重复|Extra across files]]</span>
+</div>
+</div>
+<div class="compare" aria-live="polite" aria-atomic="true">
+<span>[[逐份查到的重复|Repeats separately]]</span>
+<strong id="before">0</strong><div class="rule"></div>
+<span>[[合起来的重复|Repeats together]]</span>
+<strong id="after">24</strong>
+</div>
+</div>
+<div class="take"><div id="explain" aria-live="polite">[[正在本机计算三份样例。|Checking three synthetic files locally.]]</div><a class="primary" href="#local">[[试试我的文件|Compare my files]] →</a></div>
+<p class="small">[[样例里的每格是一张 12 × 12 PNG 的编码。首次按演示顺序标记，无法说明谁复制了谁。下载包只含合成记录、许可、说明与校验答案。|Each tile represents a 12 × 12 PNG in the example. Colors follow display order and cannot establish which file copied another. The ZIP contains only fixtures, instructions, a license and expected results.]]</p>
+</section>
+<section id="local">
+<div class="tag"><i></i>[[只读　/　本机处理|READ ONLY　/　ON THIS DEVICE]]</div>
+<h2 class="heading">[[一起核对几份 Codex 会话|Compare your Codex rollouts]]</h2>
+<p class="lead">[[一次选择 2 至 512 份已停止写入、允许处理的 JSONL、Gzip 或 Zstd 文件。建议先下载本页，断网打开。文件逐个处理，无需上传。|Choose 2–512 trusted, closed JSONL, Gzip or Zstd files you may process. Save the page and open it offline first. Files are read in sequence on your device. No upload.]]</p>
+<div class="desk">
+<div class="line controls">
+<div><input id="pick" hidden type="file" multiple accept=".jsonl,.ndjson,.gz,.zst,.zstd"><button id="choose" class="primary">[[选择多份文件|Select files]]</button>
+<button class="link" hidden id="begin">[[开始比较|Start comparison]] →</button>
+<button class="link" id="clear" hidden>[[清空|Clear]]</button></div>
+<a href="@@single@@" rel="noreferrer">[[只看一份文件|Inspect one file]] ↗</a>
+</div>
+<p id="status" role="status">[[网页不显示文件名，也不会打开日志里的链接。只选每份文件的一份副本。|File names stay off screen. The reader never opens embedded links. Select just one copy of each file.]]</p>
+<progress hidden id="progress" aria-label="[[文件读取进度|Input progress]]" max="100" value="0"></progress>
+<div class="error" id="error" role="alert" hidden></div>
+<div id="result" hidden>
+<div class="line"><h3>[[只统计匹配到的内嵌媒体|Matched inline media only]]</h3>
+<button id="download" class="link">[[导出汇总 JSON|Export counts as JSON]] ↓</button></div>
+<p id="scope" class="scope"></p>
+<div class="totals" id="totals"></div>
+<div class="columns" id="panels"></div>
+<div id="coverage"></div>
+<p class="small">[[导出只含计数和格式版本。大小与次数也可能敏感，分享前请检查。|Only counts and the report version are exported. Review before sharing. Sizes and counts can also be sensitive.]]</p>
+</div>
+</div>
+<p class="small">[[上一组图卡始终使用公开样例。你的文件不会变成缩略图或样例。|The tiles above always use the public examples. Your files never become thumbnails or examples.]]</p>
+</section>
+<section id="limits">
+<h2 class="heading">[[哪些数能加？|Which counts add up?]]</h2>
+<p class="lead">[[同一段编码，在两份文件里各出现 100 次。|Suppose the same encoding occurs 100 times in each of two files.]]</p>
+<div class="equation">
+<div><span>[[全组保留一次|Distinct in the set]]</span><strong>1</strong></div>
+<div><span>[[每份内部多了 99 次|99 extras in each file]]</span><strong>+ 198</strong></div>
+<div><span>[[两份的首次又相同|Matching first copies]]</span><strong>+ 1</strong></div>
+<div><span>[[实际出现|Occurrences]]</span><strong>= 200</strong></div>
+</div>
+<p>[[这 200 次的内容都能在另一份文件里找到。200 是重合范围，不能再加到 198 和 1 上。匹配的字符数也无法说明能删多少、发给模型多少或计费多少。|All 200 occurrences have a match in another file. That measures overlap. Adding it to 198 and 1 would double count. Matching characters cannot establish deletable space, model input or billing.]]</p>
+<details><summary>[[比的是什么？|What matches?]]</summary>
+<p>[[只看已识别记录的 payload 中，image_url、audio_url 和 images 数组的直接字符串元素。比较符合格式的 Base64 文本，按图片和音频分开。转义先还原，同类不同 MIME 子类型不作区分。不同压缩、转码和填充可能改变结果。不会加载媒体或文件引用。|Within recognized payloads we check image_url, audio_url and direct strings in images arrays. Matching uses the unescaped Base64 text. Image and audio keys are separate. Subtypes within each family are ignored. Re-encoding and padding changes can prevent matches. No media or file references are opened.]]</p>
+<p>[[未匹配的候选字符串可能是引用、其他文本或不支持的格式。无法据此认定文件里没有图片或声音。未知记录与坏行的媒体不进入统计。此工具不推断父子会话关系。|Unclassified candidate strings can be references, other text or unsupported formats. Zero matches cannot establish absence of media. Media in unknown or malformed lines is skipped. Session relationships are never inferred.]]</p>
+</details>
+<details><summary>[[大文件、限制与隐私|Large files, limits and privacy]]</summary>
+<p>[[单份文件及其解压后内容各不超过 64 GiB，整组各不超过 512 GiB。每份最多匹配一百万次，单行五万次。整组最多二十万种不同编码和 50,331,648 个指纹键字符。Zstd 窗口至多 32 MiB。大文件可能很慢，优先选小组试跑。|Limits before and after decompression are 64 GiB per file and 512 GiB per set. Up to one million matches per file, 50,000 per line, 200,000 distinct encodings and 50,331,648 key characters per batch. Zstd windows up to 32 MiB. Large inputs can be slow. Try a small set first.]]</p>
+<p>[[浏览器不能可靠识别硬链接、同一文件的副本或遗漏的日志。请自行检查选择范围。工作线程会暂存指纹，结束或取消时终止。网页不写入浏览器存储。浏览器扩展、系统选择器和下载历史由本机管理。只检查来源可信的文件。|The browser cannot reliably detect hard links, copied files or incomplete selections. Check your scope. The worker holds temporary fingerprints and ends on completion or cancellation. The page does not write browser storage. Browser extensions, system dialogs and download history are outside its control. Use trusted inputs only.]]</p>
+</details>
+<details><summary>[[依据与复算|Evidence and reproduction]]</summary>
+<p>[[有用户报告，一份会话的图片反复保留在多份文件中。这里仅验证能不能分开计算两类重复，没有接触或复现报告者的真实文件。|Users reported similar images in several files. The samples test the accounting of two kinds of repetition. We have no access to the reporters' files.]] <a href="https://github.com/openai/codex/issues/35470" rel="noreferrer">#35470 ↗</a> · <a href="https://github.com/openai/codex/issues/42518" rel="noreferrer">#42518 ↗</a></p>
+<p><a href="@@repo@@" rel="noreferrer">[[源码、命令行、测试与使用说明|Source, CLI, tests and instructions]] ↗</a></p>
+</details>
+</section>
+</main>
+<footer class="wrap"><span>[[独立开源项目，与产品提供方无隶属关系|Independent open source project. No vendor affiliation.]]</span><a href="@@repo@@" rel="noreferrer">GitHub ↗</a></footer>
+<script type="text/plain" id="credits">@@credits@@</script>
+<script type="text/plain" id="worker">@@worker@@</script>
+<script>@@app@@</script>
+</body></html>

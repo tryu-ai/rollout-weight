@@ -4,6 +4,8 @@
 
 [Open the inspector](https://tryu-ai.github.io/rollout-weight/) · [中文界面](https://tryu-ai.github.io/rollout-weight/zh/) · [中文说明](README.zh.md) · [How the counts work](METHOD.md)
 
+**Have several logs?** [Compare files together](https://tryu-ai.github.io/rollout-weight/together/). In the first example each file has zero repeats, yet 24 of the 36 image writes are extra copies. [CLI, independent tests and limits](together/README.md)
+
 [![Two synthetic Codex logs of equal size with 52 image payloads each. One contains 43 extra copies, the other contains none.](cover.png)](https://tryu-ai.github.io/rollout-weight/)
 
 ## Try it in 15 seconds

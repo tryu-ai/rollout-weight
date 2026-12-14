@@ -18,6 +18,8 @@
   "scan": "Source file read",
   "privacy": "Reads here. No uploads or edits.",
   "noscript": "Enable JavaScript or use the repository’s command line tool.",
+  "next": "",
+  "many": "Compare multiple files",
   "find": "Where are the files? What should I check first?",
   "where": "Look by date under",
   "or": "or on Windows under",

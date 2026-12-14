@@ -4,6 +4,8 @@
 
 [直接使用](https://tryu-ai.github.io/rollout-weight/zh/) · [English](README.md) · [统计口径与复现](METHOD.md)
 
+**有好几份日志？** [把它们放在一起查重](https://tryu-ai.github.io/rollout-weight/together/zh/)。试试第一组，三份各自都没有重复，合起来却有 36 次图片写入、24 份重复。[命令行、独立复算与限制](together/README.zh.md)
+
 [![两个一样大的合成会话，各有 52 次内嵌图片写入。一个重复了 43 次，另一个完全不重复。](cover-zh.png)](https://tryu-ai.github.io/rollout-weight/zh/)
 
 ## 先试 15 秒，不需要自己的日志

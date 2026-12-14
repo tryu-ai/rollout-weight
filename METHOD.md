@@ -2,6 +2,8 @@
 
 [Inspector](https://tryu-ai.github.io/rollout-weight/) · [中文使用指南](README.zh.md)
 
+This page describes one file. For two or more explicit inputs, [the set reader](together/README.md) uses the same media keys and splits each key’s *n* writes in *f* files into 1 distinct, *n − f* within-file repeats and *f − 1* additional copies across files. All *n* occurrences are shared when *f > 1*. Do not add that last figure to the others.
+
 ## Unit of observation
 
 One file, in file order. The reader streams UTF-8 JSON Lines. It never asks for a directory, opens a referenced file, looks up a URL from a log, renders a thumbnail, or executes an entry. Every physical line contributes its bytes once to the category table, including line endings and any initial byte order mark. An unterminated final line counts if present. The numerator of the main percentage is the number of Base64 characters in repeated image and audio payloads **after JSON unescaping**. The denominator is all decompressed file bytes, including unknown or malformed lines. Escaped characters can occupy more physical bytes than this count.
