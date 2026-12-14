@@ -42,42 +42,59 @@ function fixture(mode) {
       ],
     });
   }
-  return new Blob(rows.map((r) => JSON.stringify(r) + "\n"));
+  return new TextEncoder().encode(rows.map((r) => JSON.stringify(r) + "\n").join(""));
 }
 
-async function inspect(file) {
-  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+// One request at a time. File names, paths and File objects stay in the page.
+// A cancelled worker cannot send a result into the next scan.
+function pull(start, end) {
+  return new Promise((resolve) => {
+    self.onmessage = (event) => {
+      self.onmessage = null;
+      resolve(new Uint8Array(event.data));
+    };
+    postMessage({ kind: "pull", start, end });
+  });
+}
+
+async function inspect({ mode, size, expectsCompression }) {
+  const sample = mode === "file" ? null : fixture(mode);
+  if (sample) size = sample.length;
+  const read = (start, end) => (sample ? sample.subarray(start, end) : pull(start, end));
+  async function* chunks(step) {
+    for (let pos = 0; pos < size; pos += step) {
+      yield await read(pos, Math.min(pos + step, size));
+    }
+  }
+  const head = await read(0, Math.min(4, size));
   let codec =
     head[0] === 31 && head[1] === 139
       ? "gzip"
       : head[0] === 40 && head[1] === 181 && head[2] === 47 && head[3] === 253
         ? "zstd"
         : "plain";
-  if (codec === "plain" && typeof file.name === "string" && /\.(?:zst|gz)$/i.test(file.name))
-    RolloutWeightError("compressed");
+  if (codec === "plain" && expectsCompression) RolloutWeightError("compressed");
   const r = new Reader();
   let last = -1,
     amount = 0;
   function progress(value) {
     const now = performance.now();
     if (last === -1 || now - last >= 140) {
-      postMessage({ kind: "progress", amount: value, total: file.size });
+      postMessage({ kind: "progress", amount: value, total: size });
       last = now;
     }
   }
   progress(0);
   if (codec === "plain") {
-    for (let pos = 0; pos < file.size; pos += RolloutWeight.SLICE) {
-      const slice = new Uint8Array(await file.slice(pos, pos + RolloutWeight.SLICE).arrayBuffer());
-      if (slice.length !== Math.min(file.size - pos, RolloutWeight.SLICE))
-        RolloutWeightError("changed");
+    for await (const slice of chunks(RolloutWeight.SLICE)) {
       await r.write(slice);
-      progress(pos + slice.length);
+      amount += slice.length;
+      progress(amount);
     }
   } else if (codec === "zstd") {
     try {
       const bytes = Uint8Array.from(atob(ZSTD_MODULE), (c) => c.charCodeAt(0));
-      await readZstd(file, r, progress, bytes);
+      await readZstdChunks(chunks(256 * 1024), r, progress, bytes);
     } catch (e) {
       if (e.kind) throw e;
       RolloutWeightError("zstd");
@@ -89,13 +106,16 @@ async function inspect(file) {
     } catch {
       RolloutWeightError(codec);
     }
-    const size = new TransformStream({
-      transform(c, controller) {
-        amount += c.length;
-        controller.enqueue(c);
+    const input = chunks(64 * 1024);
+    const stream = new ReadableStream({
+      async pull(controller) {
+        const { value, done } = await input.next();
+        if (done) return controller.close();
+        amount += value.length;
+        controller.enqueue(value);
       },
     });
-    const reader = file.stream().pipeThrough(size).pipeThrough(decoder).getReader();
+    const reader = stream.pipeThrough(decoder).getReader();
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
@@ -105,7 +125,7 @@ async function inspect(file) {
   }
   const data = await r.finish();
   if (!data.known) RolloutWeightError("unknown");
-  postMessage({ kind: "ok", data, codec, size: file.size });
+  postMessage({ kind: "ok", data, codec, size });
 }
 function RolloutWeightError(kind) {
   const e = Error(kind);
@@ -114,8 +134,8 @@ function RolloutWeightError(kind) {
 }
 self.onmessage = async (e) => {
   try {
-    const { file, mode } = e.data;
-    await inspect(file || fixture(mode));
+    self.onmessage = null;
+    await inspect(e.data);
   } catch (error) {
     const codes = ["crypto", "limit", "compressed", "changed", "unknown", "zstd", "gzip", "count"];
     postMessage({ kind: "fail", code: codes.includes(error.kind) ? error.kind : "read" });

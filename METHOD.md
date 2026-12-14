@@ -55,6 +55,20 @@ node tests/mixed.cjs --large | node weigh.cjs --json -
 
 The large pipe emits 14,642,101,189 bytes in 3,319 lines. The longest line is 591,496,773 bytes. The expected audio count is 11,696,323,112 characters, with 11,097,283,112 repeated. The image count is 2,945,343,420 characters, with 2,794,696,136 repeated. Combined repeated length is 13,891,979,248. Running the CLI and browser on a compressed copy produced identical numeric reports. This extremely compressible fixture is for checking streaming and accounting only.
 
+## Test another reader on the three equal-size inputs
+
+Choose the download link below the sample chart, or run `python3 examples.py sample.zip` in the project root. Use a new output name. The [Python builder](examples.py) constructs the records independently of the [JavaScript demo](src/worker.js). Both must agree on every byte of each JSONL, even if ZIP compression differs between systems. Each input has 41 lines, eight checkpoints and 52 media strings, each with 16,384 Base64 characters.
+
+| Input | Distinct | Extra images | Extra audio | Encodings in all eight replacement histories |
+|---|---:|---:|---:|---:|
+| `echo.jsonl` | 9 | 43 | 0 | 2 |
+| `fresh.jsonl` | 52 | 0 | 0 | 0 |
+| `audio.jsonl` | 9 | 0 | 43 | 1 |
+
+Start from empty state for each file. Compare the counts with `expected.json`. A repeated field means one occurrence after the first, even in the same record. A payload appearing several times in the same replacement history counts only once toward checkpoint coverage. In `audio.jsonl` the second image and all 44 audio fields use the same Base64 string. A counter which ignores the media family would overcount repeats by one. These minimal test records do not contain valid playable media or a complete session for resumption.
+
+The sample archive is embedded at build time. The page reads user-selected files in slices of at most one MiB and transfers the buffers on demand to a dedicated worker. This keeps reads in the document that received file access, including when a local page and its worker have different opaque origins. The reader receives a compression hint, file size and bytes. The file name stays in the document. A delayed read from a cancelled job cannot supply bytes to the next job.
+
 ## Verify or rebuild
 
 ```sh
@@ -63,4 +77,4 @@ node tests/scale.cjs | node weigh.cjs --json -
 python3 build.py --check
 ```
 
-The unit suite uses built-in Node modules. With Python 3.9+ run `python3 build.py` after editing `src/`. To test real browser behavior with Playwright and a local Chromium or Chrome installation, run `python3 tests/browser.py`. It serves only a static page on loopback, selects generated inputs and verifies a fresh offline download. The clipboard is mocked. `python3 tests/cover.py` optionally redraws the covers using the current demos. Font rendering can differ across machines.
+The unit suite uses built-in Node modules. With Python 3.9+ run `python3 build.py` after editing `src/`. Run `python3 tests/browser.py` with Playwright and a local Chromium or Chrome installation. Add `--engine firefox` or `--engine webkit` to exercise those Playwright engines. Install the selected engine first. It serves only a static page on loopback, selects generated inputs and verifies a fresh offline download. The same test downloads and reimports the three JSONL inputs and checks each file against the browser demo and CLI. The clipboard is mocked. `python3 tests/cover.py` optionally redraws the covers using the current demos. Font rendering can differ across machines.

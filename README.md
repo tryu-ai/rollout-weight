@@ -12,6 +12,8 @@ Click **Repeated**, then **All distinct**. Both files have 41 lines and 52 image
 
 **A second puzzle.** Switch to [Audio](https://tryu-ai.github.io/rollout-weight/#audio). The file is still 847.31 KiB. You still see 43 repeats. This time the eight image payloads are all distinct. A single audio payload appears 44 times. The inspector separates the two kinds without playing or displaying any media.
 
+**Test your own reader.** Below the chart in any of the first three samples, click **Download 3 synthetic logs + answers**. It also works offline. Read each JSONL independently and compare with `expected.json`. All three files are exactly 867,645 bytes. Their extra image/audio counts are 43/0, 0/0 and 0/43. In the audio case, the second image uses the same Base64 string as the audio. The two belong in separate groups. The fixed package can never include the file you selected. To build it from source, run `python3 examples.py samples.zip`.
+
 1. For a sensitive file, **Save offline** first. Disconnect and open the downloaded HTML in a trusted, current browser. The standalone page includes the decoder. Or inspect the source and run the CLI.
 2. Choose one finished `rollout-….jsonl`, `.jsonl.zst` or `.jsonl.gz` file. Some clients keep local sessions by date under `~/.codex/sessions/` or `%USERPROFILE%\.codex\sessions\`. Check your own `CODEX_HOME` if different. Don't send anyone your logs.
 3. Hover, tap or use the arrow keys to find the heaviest group of lines. White dots mark groups with compaction records. The table counts each line once, including any media bytes in it.

@@ -503,6 +503,19 @@ code {
   font-size: 1.18rem;
   line-height: 1.43;
 }
+#examplesZip {
+  min-height: 44px;
+  margin: 4px 0 -8px;
+  font-size: 0.915rem;
+  text-align: left;
+  color: #056955;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#examplesZip .ico {
+  margin-right: 7px;
+  vertical-align: middle;
+}
 .parts,
 .methods,
 footer {

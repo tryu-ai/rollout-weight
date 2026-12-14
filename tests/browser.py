@@ -1,6 +1,9 @@
 """Optional integration test. Synthetic in-memory input only. No hosted request."""
 
 from pathlib import Path
+import argparse
+from hashlib import sha256
+from zipfile import ZipFile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 import gzip
@@ -66,6 +69,74 @@ def feed(page, contents, suffix, valid=True):
     assert not page.locator("#pick").input_value()
     assert TOKEN not in page.locator("body").inner_text()
     assert TOKEN not in page.evaluate("JSON.stringify(last)")
+    assert not page.locator("#examplesZip").is_visible()
+
+
+def samples(page):
+    """Reimport the untouched ZIP inputs and check them against both readers."""
+    with page.expect_download() as download:
+        page.click("#examplesZip")
+    assert download.value.suggested_filename == "rollout-weight-examples.zip"
+    with ZipFile(download.value.path()) as bundle:
+        assert bundle.testzip() is None
+        assert set(bundle.namelist()) == {
+            "echo.jsonl",
+            "fresh.jsonl",
+            "audio.jsonl",
+            "README.txt",
+            "expected.json",
+            "LICENSE",
+        }
+        expected = json.loads(bundle.read("expected.json"))
+        assert list(expected) == ["echo.jsonl", "fresh.jsonl", "audio.jsonl"]
+        for name, result in expected.items():
+            raw = bundle.read(name)
+            assert TOKEN.encode() not in raw
+            assert sha256(raw).hexdigest() == result["sha256"]
+            # The sample displayed in the tab must match the download byte for byte.
+            mode = name.split(".")[0]
+            page.click(f'[data-case="{mode}"]')
+            page.wait_for_selector(f'[data-case="{mode}"][aria-pressed=true]')
+            digest = page.evaluate(
+                r"""async key => {
+                const code = document.querySelector('#worker-source').textContent +
+                    '\nself.onmessage = e => postMessage(fixture(e.data));';
+                const url = URL.createObjectURL(new Blob([code], {type: 'text/javascript'}));
+                const w = new Worker(url);
+                const data = await new Promise((resolve, reject) => {
+                    w.onmessage = e => resolve(e.data);
+                    w.onerror = reject;
+                    w.postMessage(key);
+                });
+                w.terminate();
+                URL.revokeObjectURL(url);
+                const d = await crypto.subtle.digest('SHA-256', data);
+                return Array.from(new Uint8Array(d), b=>b.toString(16).padStart(2,'0')).join('');
+            }""",
+                mode,
+            )
+            assert digest == result["sha256"]
+            cli = json.loads(
+                subprocess.check_output(
+                    ["node", "weigh.cjs", "--json", "-"], cwd=ROOT, input=raw
+                )
+            )
+            assert page.evaluate("last.data") == cli
+            assert cli["bytes"] == result["bytes"] == 867645
+            assert cli["lines"] == result["lines"] == 41
+            assert cli["groups"]["checkpoint"]["count"] == result["checkpoints"] == 8
+            assert cli["media"]["count"] == result["fields"] == 52
+            assert cli["media"]["unique"] == result["distinct"]
+            assert cli["images"]["count"] == result["image_fields"]
+            assert cli["audio"]["count"] == result["audio_fields"]
+            assert cli["images"]["repeats"] == result["extra_images"]
+            assert cli["audio"]["repeats"] == result["extra_audio"]
+            assert cli["media"]["repeatBytes"] == result["repeated_characters"]
+            assert (
+                cli["media"]["everyHistory"] == result["present_in_all_eight_histories"]
+            )
+            feed(page, raw, ".jsonl")
+            assert page.evaluate("last.data") == cli
 
 
 def verify(page, z):
@@ -105,6 +176,7 @@ def verify(page, z):
     page.click('[data-case="tools"]')
     page.wait_for_selector('[data-case="tools"][aria-pressed=true]')
     assert page.evaluate("last.data.groups.tools.bytes/last.data.bytes") > 0.95
+    assert not page.locator("#examplesZip").is_visible()
     page.click("#export")
     assert ("合成示例" if z else "SYNTHETIC") in page.locator("#report").text_content()
     page.keyboard.press("Escape")
@@ -158,11 +230,19 @@ def verify(page, z):
     )
     page.wait_for_selector("#output:visible")
     assert page.evaluate("last.data.lines===1 && last.data.known===1")
+    page.click('[data-case="echo"]')
+    page.wait_for_selector("#examplesZip:visible")
+    samples(page)
 
 
 if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument(
+        "--engine", choices=("chromium", "firefox", "webkit"), default="chromium"
+    )
+    engine = cli.parse_args().engine
     with sync_playwright() as pw, TemporaryDirectory() as tmp:
-        b = launch(pw)
+        b = launch(pw) if engine == "chromium" else getattr(pw, engine).launch()
         try:
             for z in [False, True]:
                 path = ROOT / ("zh/index.html" if z else "index.html")
@@ -215,6 +295,7 @@ if __name__ == "__main__":
                 assert not events, events
                 page.close()
                 off = b.new_page(reduced_motion="reduce")
+                off.context.set_offline(True)
                 off.set_default_timeout(9000)
                 off.on("pageerror", lambda e: events.append(str(e)))
                 off.on(
@@ -234,6 +315,7 @@ if __name__ == "__main__":
                 off.close()
                 print(
                     "Passed",
+                    engine,
                     path.parent.name,
                     "offline download, formats, errors, privacy, preview, keyboard and 11 widths",
                 )

@@ -44,6 +44,7 @@ function reset() {
   stop();
   last = null;
   by("output").hidden = true;
+  by("examplesZip").hidden = true;
   by("clear").hidden = true;
   by("failure").hidden = true;
   by("failure").textContent = "";
@@ -96,9 +97,33 @@ function begin(mode, file) {
       e.preventDefault();
       if (worker === job) fail("worker");
     };
-    job.onmessage = (e) => {
+    job.onmessage = async (e) => {
       if (worker !== job) return;
       const x = e.data;
+      // A file: page and its worker can have different opaque origins. Read
+      // only the requested slice here and transfer ownership of its buffer.
+      if (x.kind === "pull") {
+        const { start, end } = x;
+        if (
+          !file ||
+          !Number.isSafeInteger(start) ||
+          !Number.isSafeInteger(end) ||
+          start < 0 ||
+          start >= end ||
+          end > file.size ||
+          end - start > 1024 * 1024
+        )
+          return fail("read");
+        try {
+          const bytes = await file.slice(start, end).arrayBuffer();
+          if (worker !== job) return;
+          if (bytes.byteLength !== end - start) return fail("changed");
+          job.postMessage(bytes, [bytes]);
+        } catch {
+          if (worker === job) fail("read");
+        }
+        return;
+      }
       if (x.kind === "fail") return fail(x.code);
       if (x.kind === "progress") {
         progress.value = Math.min(99, Math.floor((100 * x.amount) / x.total));
@@ -110,7 +135,11 @@ function begin(mode, file) {
       last = { data: x.data, mode, codec: x.codec, size: x.size };
       render(last);
     };
-    job.postMessage({ mode, file });
+    job.postMessage({
+      mode,
+      size: file?.size,
+      expectsCompression: /\.(?:zst|gz)$/i.test(file?.name || ""),
+    });
   } catch {
     fail("worker");
   }
@@ -183,6 +212,7 @@ function render({ data: d, mode, codec, size }) {
   for (const a of actions) a.setAttribute("aria-pressed", String(a.dataset.case === mode));
   by("clear").hidden = !file;
   by("output").hidden = false;
+  by("examplesZip").hidden = file || mode === "tools";
   const m = d.media,
     ext = file ? (codec === "plain" ? "JSONL" : codec === "gzip" ? "GZIP" : "ZSTD") : labels.demo;
   by("tag").textContent = ext + "  /  " + labels.names[mode];
@@ -458,6 +488,16 @@ function preview() {
 }
 by("close").onclick = () => by("review").close();
 by("export").onclick = preview;
+// This fixed archive was built before the page loaded. It never reads scan data.
+by("examplesZip").onclick = (e) => {
+  const raw = atob(e.currentTarget.dataset.archive);
+  const buf = Uint8Array.from(raw, (char) => char.charCodeAt(0));
+  const a = node("a");
+  a.href = URL.createObjectURL(new Blob([buf], { type: "application/zip" }));
+  a.download = "rollout-weight-examples.zip";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
 by("png").onclick = () => {
   by("card").toBlob((blob) => {
     if (!blob) {

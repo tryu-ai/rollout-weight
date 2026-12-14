@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 import re
 
+from examples import bundle
+
 ROOT = Path(__file__).resolve().parent
 SITE = "https://tryu-ai.github.io/rollout-weight/"
 REPO = "https://github.com/tryu-ai/rollout-weight"
@@ -36,6 +38,7 @@ def build(language):
         url=SITE + ("zh/" if language == "zh" else ""),
         css=read("src/main.css"),
         app=read("src/app.js"),
+        sample_archive=base64.b64encode(bundle()).decode(),
         worker=worker,
         report_js=read("src/report.js"),
         credits="\n".join(read(p) for p in ["NOTICE", "LICENSE", "codec/ZSTD-LICENSE"]),

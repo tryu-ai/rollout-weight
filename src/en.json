@@ -28,6 +28,7 @@
   "dataNote": "Select a single file. Directories, databases and trace bundles aren’t supported. Keep raw logs private. Clearing the page stops the worker and clears results without guaranteeing immediate memory erasure.",
   "out": "File breakdown",
   "examples": "Try a sample",
+  "pack": "Download 3 synthetic logs + answers (ZIP)",
   "echo": "Repeated",
   "fresh": "All distinct",
   "tools": "Tools",
