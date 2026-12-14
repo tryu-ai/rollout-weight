@@ -6,14 +6,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f7f6ef">
-<meta name="description" content="Find repeated inline image data, checkpoints and tool outputs in a Codex session file. Read JSONL, Zstd or Gzip locally in one offline page. No log uploads.">
+<meta name="description" content="Find repeated inline images and audio, checkpoints and tool outputs in a Codex session file. Read JSONL, Zstd or Gzip locally in one offline page. No log uploads.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2036%2036'%3E%3Cpath%20d='M3%2027l15%207%2015-7M3%2019l15%207%2015-7'%20stroke='%23288767'%20stroke-width='3'%20fill='none'/%3E%3Cpath%20fill='%23ff7840'%20d='M1%2010%2018%202l17%208-17%208Z'/%3E%3C/svg%3E">
 <link rel="canonical" href="https://tryu-ai.github.io/rollout-weight/">
 <link rel="alternate" hreflang="en" href="https://tryu-ai.github.io/rollout-weight/">
 <link rel="alternate" hreflang="zh-Hans" href="https://tryu-ai.github.io/rollout-weight/zh/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="How many times was that image saved? · Rollout Weight">
-<meta property="og:description" content="Find repeated inline image data, checkpoints and tool outputs in a Codex session file. Read JSONL, Zstd or Gzip locally in one offline page. No log uploads.">
+<meta property="og:description" content="Find repeated inline images and audio, checkpoints and tool outputs in a Codex session file. Read JSONL, Zstd or Gzip locally in one offline page. No log uploads.">
 <meta property="og:url" content="https://tryu-ai.github.io/rollout-weight/">
 <meta property="og:image" content="https://tryu-ai.github.io/rollout-weight/cover.png">
 <meta property="og:image:alt" content="How many times was that image saved? · Rollout Weight">
@@ -878,6 +878,47 @@ pre {
     animation: none !important;
   }
 }
+
+#layers {
+  border-top: 1px solid #425856;
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+#layers > div {
+  display: flex;
+  gap: 6px 14px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+#layers span {
+  color: #c6d9d8;
+}
+#layers b {
+  color: var(--accent);
+  font-weight: 620;
+}
+@media (max-width: 740px) {
+  #layers {
+    display: block;
+  }
+  #layers > div {
+    font-size: 0.81rem;
+    margin: 0.55rem 0;
+  }
+}
+@media (max-width: 435px) {
+  .samples {
+    gap: 0.38em;
+  }
+  .scenario {
+    padding-inline: 0.6em;
+    font-size: 0.75rem;
+  }
+}
 </style>
 </head>
 <body>
@@ -898,7 +939,7 @@ pre {
 <div class="intro">
 <div class="lead">
 <div class="over"><span></span>CODEX   /   SESSION INSPECTOR</div>
-<h1>How many times was that image saved?</h1><p>Why can one Codex session take gigabytes? See how much comes from repeated image data, checkpoints and tool outputs.</p>
+<h1>How many times was that image saved?</h1><p>Why can one Codex session take gigabytes? Check repeated images and audio, compaction records and tool outputs.</p>
 </div>
 <div id="drop">
 <input id="pick" type="file" accept=".jsonl,.ndjson,.gz,.zst" hidden>
@@ -920,7 +961,8 @@ pre {
 <div class="samples" role="group" aria-label="Try a sample"><span>Try a sample</span>
 <button type="button" class="scenario" data-case="echo">Repeated</button>
 <button type="button" class="scenario" data-case="fresh">All distinct</button>
-<button type="button" class="scenario" data-case="tools">Tool-heavy</button></div>
+<button type="button" class="scenario" data-case="audio">Audio</button>
+<button type="button" class="scenario" data-case="tools">Tools</button></div>
 <button id="clear" class="bare" type="button" hidden>Clear results</button></div>
 <div role="status" class="sr" id="status"></div>
 <div id="output" hidden>
@@ -928,7 +970,7 @@ pre {
 <div class="headrow"><div class="tag" id="tag"></div><span id="weight"></span></div>
 <div class="results">
 <div class="figure"><span id="ratio"></span>
-<h2>Repeat image data as a share of the file</h2>
+<h2>Repeat media as a share of the file</h2>
 <p id="extent"></p></div>
 <div class="chart">
 <div class="keys"><span><i class="orange"></i>Repeated</span><span><i class="mint"></i>First seen</span><span><i class="slate"></i>Other bytes</span></div>
@@ -937,12 +979,13 @@ pre {
 <div class="hover" id="detail"></div></div>
 </div>
 <div id="facts"></div>
+<div id="layers" hidden></div>
 </div>
 <div class="bridge"><div><h3 id="heading"></h3><p id="finding"></p><p id="caution" hidden></p></div>
 <button id="export" class="dark" type="button"><svg class="ico" aria-hidden="true"><use href="#share"/></svg>Preview a card</button></div>
 <details class="parts" id="parts" open>
 <summary>Where are the bytes?</summary>
-<p>Each line counts once, including its line ending. This table already includes the image bytes above. All sizes are measured after decompression.</p>
+<p>Each line counts once, including its line ending. This table already includes the media bytes above. All sizes are measured after decompression.</p>
 <table><thead><tr><th>Record type</th><th>Lines</th><th>Size</th><th>Share</th></tr></thead>
 <tbody id="groups"></tbody></table><p id="limits"></p><p id="history"></p>
 </details>
@@ -950,8 +993,8 @@ pre {
 </section>
 <section class="methods" id="method">
 <h2>What do the numbers mean?</h2>
-<p><strong>A clue.</strong> A public issue describes one session file around 2.7 GiB. How much is repeated image data? How much is tool output? Switch between the two equal-size synthetic examples above. Orange marks repeated image data.</p><p><strong>Reading the chart.</strong> Bars follow line order and show bytes per group of lines. A dot marks a group with a <code>compacted</code> record. Repeats follow the first occurrence of a matching Base64 image payload in <code>image_url</code> or <code>images[]</code> fields under <code>payload</code>. No pixels are decoded.</p><p><strong>Limits.</strong> Re-encoding an image can change the match. These counts cannot establish uploads, cost, cause or recoverable disk space. Keep session files intact. Up to 64 GiB logical data, 300,000 image occurrences per file, 50,000 per line and a 32 MiB Zstd window.</p>
-<p><a href="https://github.com/tryu-ai/rollout-weight/blob/main/README.md" rel="noreferrer">Source and matching rules ↗</a>　<a href="https://github.com/openai/codex/issues/67805" rel="noreferrer">Original issue ↗</a></p>
+<p><strong>A clue.</strong> A public issue describes one session file around 2.7 GiB. How much is repeated media? How much is tool output? Switch between the two equal-size synthetic examples above. Orange marks repeated media.</p><p><strong>Reading the chart.</strong> Bars follow line order and show bytes per group of lines. A dot marks a group with a <code>compacted</code> record. Repeats follow the first occurrence of a matching Base64 image or audio payload in <code>image_url</code>, <code>images[]</code> or <code>audio_url</code> fields under <code>payload</code>. Images and audio are counted separately. No media is decoded.</p><p><strong>Limits.</strong> Re-encoding a file can change the match. These counts cannot establish uploads, cost, cause or recoverable disk space. Keep session files intact. Up to 64 GiB logical data, 300,000 media occurrences per file, 50,000 per line and a 32 MiB Zstd window.</p>
+<p><a href="https://github.com/tryu-ai/rollout-weight/blob/main/README.md" rel="noreferrer">Source and matching rules ↗</a>　<a href="https://github.com/openai/codex/issues/67805" rel="noreferrer">Original issue ↗</a>　<a href="https://github.com/openai/codex/issues/67674" rel="noreferrer">Audio report ↗</a></p>
 </section></main>
 <footer class="wrap"><span>Independent open source project. Unaffiliated with OpenAI.</span><a href="https://github.com/tryu-ai/rollout-weight/blob/main/LICENSE" rel="noreferrer">Apache 2.0 ↗</a></footer>
 <dialog id="review" aria-labelledby="reviewTitle">
@@ -970,7 +1013,7 @@ pre {
 const RolloutWeight = (() => {
   const BLOCK = 128 * 1024,
     SLICE = 1024 * 1024;
-  const KEYS = new Set(["payload", "type", "images", "image_url", "replacement_history"]);
+  const KEYS = new Set(["payload", "type", "images", "image_url", "audio_url", "replacement_history"]);
   const TYPES = new Set([
     "session_meta",
     "turn_context",
@@ -993,8 +1036,8 @@ const RolloutWeight = (() => {
     "local_shell_call_output",
     "computer_call_output",
   ]);
-  const MAX_IMAGES = 300000,
-    MAX_LINE_IMAGES = 50000,
+  const MAX_MEDIA = 300000,
+    MAX_LINE_MEDIA = 50000,
     MAX_DEPTH = 256,
     MAX_BYTES = 64 * 1024 ** 3;
   const isB64 = new Uint8Array(256);
@@ -1007,8 +1050,25 @@ const RolloutWeight = (() => {
   }
   const blank = () => ({ count: 0, bytes: 0 });
   const bin = () => ({ lines: 0, bytes: 0, checkpoint: 0, first: 0, repeat: 0 });
+  const counts = () => ({
+    count: 0,
+    unique: 0,
+    bytes: 0,
+    repeats: 0,
+    repeatBytes: 0,
+    history: 0,
+    historyBytes: 0,
+    repeatHistory: 0,
+    repeatHistoryBytes: 0,
+    most: 0,
+    tiedForMost: 0,
+    everyHistory: 0,
+    historyRows: 0,
+    repeatRows: 0,
+    excluded: 0,
+  });
   const createReport = () => ({
-    format: "rollout-weight/1",
+    format: "rollout-weight/2",
     bytes: 0,
     lines: 0,
     largest: 0,
@@ -1023,23 +1083,9 @@ const RolloutWeight = (() => {
       invalid: blank(),
       empty: blank(),
     },
-    images: {
-      count: 0,
-      unique: 0,
-      bytes: 0,
-      repeats: 0,
-      repeatBytes: 0,
-      history: 0,
-      historyBytes: 0,
-      repeatHistory: 0,
-      repeatHistoryBytes: 0,
-      most: 0,
-      tiedForMost: 0,
-      everyHistory: 0,
-      historyRows: 0,
-      repeatRows: 0,
-      excluded: 0,
-    },
+    images: counts(),
+    audio: counts(),
+    media: counts(),
     bins: [],
     linesPerBin: 1,
   });
@@ -1082,8 +1128,7 @@ const RolloutWeight = (() => {
   }
   function collect(out, line, seen) {
     const kind = category(line),
-      c = out.groups[kind],
-      m = out.images;
+      c = out.groups[kind];
     c.bytes += line.bytes;
     c.count++;
     out.bytes += line.bytes;
@@ -1093,58 +1138,72 @@ const RolloutWeight = (() => {
       repeat = 0;
     if (!["other", "invalid", "empty"].includes(kind)) {
       out.known++;
-      m.excluded += line.excluded;
-      for (const img of line.images) {
-        if (++m.count > MAX_IMAGES) failure("limit");
-        const key = img.n + "|" + img.parts.join("");
+      out.images.excluded += line.excluded;
+      out.audio.excluded += line.audioExcluded;
+      out.media.excluded += line.excluded + line.audioExcluded;
+      let historyMask = 0,
+        repeatMask = 0;
+      for (const item of line.candidates) {
+        if (out.media.count >= MAX_MEDIA) failure("limit");
+        // Separate the two families even when the encoded text is identical.
+        const bit = item.audio ? 2 : 1,
+          detail = item.audio ? out.audio : out.images;
+        const key = bit + "|" + item.n + "|" + item.parts.join("");
         let entry = seen.get(key);
         if (!entry) {
-          entry = { n: 0, lastHistory: 0, rows: 0 };
+          entry = { n: 0, lastHistory: 0, rows: 0, audio: item.audio };
           seen.set(key, entry);
         }
         const copies = ++entry.n;
-        const history = kind === "checkpoint" && img.inside;
-        // A single checkpoint may contain the same payload more than once.
+        const history = kind === "checkpoint" && item.inside;
         if (history && entry.lastHistory !== out.lines) {
+          historyMask |= bit;
           entry.lastHistory = out.lines;
           entry.rows++;
         }
-        m.bytes += img.n;
-        m.most = Math.max(m.most, copies);
-        if (history) {
-          m.history++;
-          m.historyBytes += img.n;
-        }
         if (copies > 1) {
-          repeat += img.n;
-          m.repeatBytes += img.n;
-          m.repeats++;
+          repeatMask |= bit;
+          repeat += item.n;
+        } else first += item.n;
+        for (const m of [out.media, detail]) {
+          m.count++;
+          m.bytes += item.n;
+          m.most = Math.max(copies, m.most);
           if (history) {
-            m.repeatHistory++;
-            m.repeatHistoryBytes += img.n;
+            m.history++;
+            m.historyBytes += item.n;
           }
-        } else {
-          first += img.n;
-          m.unique++;
+          if (copies > 1) {
+            m.repeats++;
+            m.repeatBytes += item.n;
+            if (history) {
+              m.repeatHistory++;
+              m.repeatHistoryBytes += item.n;
+            }
+          } else m.unique++;
         }
       }
+      if (historyMask) out.media.historyRows++;
+      if (repeatMask) out.media.repeatRows++;
+      if (historyMask & 1) out.images.historyRows++;
+      if (historyMask & 2) out.audio.historyRows++;
+      if (repeatMask & 1) out.images.repeatRows++;
+      if (repeatMask & 2) out.audio.repeatRows++;
     }
-    if (repeat) m.repeatRows++;
-    if (kind === "checkpoint" && line.images.some((i) => i.inside)) m.historyRows++;
     putBin(out, line.bytes, kind === "checkpoint", first, repeat);
   }
 
   // Whole-file identity isn't required. For a single payload, compare its length
   // and the ordered SHA-256 digests of fixed-size blocks, ignoring chunk splits.
-  // Only bytes inside matching JSON strings reach Web Crypto. Never decode pixels.
+  // Only bytes inside matching JSON strings reach Web Crypto. Never decode media.
   class Fingerprints {
     constructor() {
       this.scratch = new Uint8Array(BLOCK);
       this.pending = [];
       this.bytes = 0;
     }
-    begin(inside) {
-      this.payload = { n: 0, inside, parts: [] };
+    begin(inside, audio) {
+      this.payload = { n: 0, inside, audio, parts: [] };
       this.pad = 0;
       this.at = 0;
       this.invalid = false;
@@ -1205,7 +1264,8 @@ const RolloutWeight = (() => {
     type: "",
     subtype: "",
     payload: false,
-    images: [],
+    candidates: [],
+    audioExcluded: 0,
     excluded: 0,
   });
   const white = (c) => c === 32 || c === 9 || c === 13;
@@ -1247,11 +1307,11 @@ const RolloutWeight = (() => {
       this.text = "";
       this.escape = 0;
       this.utf = 0;
-      this.image = false;
+      this.inMedia = false;
       this.unicode = 0;
     }
     capture(c) {
-      if (this.image) {
+      if (this.inMedia) {
         this.f.push(c);
         return;
       }
@@ -1262,30 +1322,38 @@ const RolloutWeight = (() => {
         return;
       }
       this.text += String.fromCharCode(c);
-      if (this.kind === 4) {
+      if (this.kind === 4 || this.kind === 6) {
         if (this.text.length === 5 && this.text.toLowerCase() !== "data:") {
           this.kind = 0;
           return;
         }
         if (c === 44) {
-          if (/^data:image\/[a-z0-9.+-]+;base64,$/i.test(this.text)) {
-            this.f.begin(this.inside);
-            this.image = true;
+          const audio = this.kind === 6;
+          const valid = audio
+            ? /^data:audio\/[a-z0-9.+-]+;base64,$/i.test(this.text)
+            : /^data:image\/[a-z0-9.+-]+;base64,$/i.test(this.text);
+          if (valid) {
+            this.f.begin(this.inside, audio);
+            this.inMedia = true;
           } else {
-            if (/^data:image\//i.test(this.text)) this.row.excluded++;
+            if (/^data:(?:image|audio)\//i.test(this.text)) this.exclude();
             this.kind = 0;
           }
         }
       }
     }
+    exclude() {
+      if (this.kind === 6) this.row.audioExcluded++;
+      else this.row.excluded++;
+    }
     endString() {
       const value = this.text;
-      if (this.image) {
+      if (this.inMedia) {
         const p = this.f.finish();
         if (p) {
-          if (this.row.images.length === MAX_LINE_IMAGES) failure("limit");
-          this.row.images.push(p);
-        } else this.row.excluded++;
+          if (this.row.candidates.length === MAX_LINE_MEDIA) failure("limit");
+          this.row.candidates.push(p);
+        } else this.exclude();
       } else if (this.kind === 1 || this.kind === 5) {
         const top = this.stack[this.stack.length - 1];
         top.key = KEYS.has(value) ? value : "";
@@ -1297,7 +1365,8 @@ const RolloutWeight = (() => {
         top.state = "colon";
       } else if (this.kind === 2) this.row.type = TYPES.has(value) ? value : "";
       else if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
-      else if (this.kind === 4 && /^data:image\//i.test(value)) this.row.excluded++;
+      else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
+        this.exclude();
       this.mode = 0;
       this.text = "";
     }
@@ -1418,7 +1487,15 @@ const RolloutWeight = (() => {
       if (c === S) {
         const image = p?.inPayload && (k === "image_url" || (p.array && p.slot === "images"));
         return this.startString(
-          image ? 4 : k === "type" && depth === 1 ? 2 : k === "type" && p?.payload ? 3 : 0,
+          image
+            ? 4
+            : p?.inPayload && k === "audio_url"
+              ? 6
+              : k === "type" && depth === 1
+                ? 2
+                : k === "type" && p?.payload
+                  ? 3
+                  : 0,
           !!p?.inside,
         );
       }
@@ -1439,13 +1516,13 @@ const RolloutWeight = (() => {
       const row = this.row;
       if (this.stack.length || !(this.mode === 0 || (this.mode === 2 && numberOK(this.num))))
         row.bad = true;
-      if (row.images.length || this.queue.length) this.queue.push(row);
+      if (row.candidates.length || this.queue.length) this.queue.push(row);
       else collect(this.report, row, this.seen);
       this.row = newLine();
       this.stack.length = 0;
       this.mode = 0;
       this.text = "";
-      this.image = false;
+      this.inMedia = false;
       this.f.payload = null;
     }
     async flush() {
@@ -1480,7 +1557,7 @@ const RolloutWeight = (() => {
           if (this.mode === 1 && !this.escape && !this.utf) {
             // Skip long text and base64 runs without allocating a JS string for the line.
             let j = i;
-            if (this.image) {
+            if (this.inMedia) {
               let at = this.f.at;
               const final = Math.min(until, i + BLOCK - at);
               while (j < final && isB64[buf[j]]) j++;
@@ -1518,12 +1595,19 @@ const RolloutWeight = (() => {
       const out = this.report;
       const checkpoints = out.groups.checkpoint.count;
       for (const v of this.seen.values()) {
-        if (v.n === out.images.most) out.images.tiedForMost++;
-        if (checkpoints && v.rows === checkpoints) out.images.everyHistory++;
+        for (const m of [out.media, v.audio ? out.audio : out.images]) {
+          if (v.n === m.most) m.tiedForMost++;
+          if (checkpoints && v.rows === checkpoints) m.everyHistory++;
+        }
       }
       this.seen.clear();
       this.f.clear();
-      if (out.bytes !== this.offset || out.images.bytes > out.bytes) failure("count");
+      if (
+        out.bytes !== this.offset ||
+        out.media.bytes > out.bytes ||
+        out.images.bytes + out.audio.bytes !== out.media.bytes
+      )
+        failure("count");
       return out;
     }
   }
@@ -1590,15 +1674,20 @@ const { Reader } = RolloutWeight;
 
 function fixture(mode) {
   // Each of the first two demos uses the same record shapes and field lengths.
-  // Data URLs are test strings, not decodable images.
+  // Data URLs are test strings, not decodable media.
   let seq = 0;
   const images = (count) =>
     Array.from({ length: count }, (_, index) => {
-      const tag = mode === "fresh" ? seq++ : index;
+      const tag = mode === "fresh" || mode === "audio" ? seq++ : index;
       const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
       const token = alphabet[(tag >> 6) % 64] + alphabet[tag % 64];
       return { type: "input_image", image_url: "data:image/png;base64," + token.repeat(8192) };
     });
+  const clips = (count) =>
+    Array.from({ length: count }, () => ({
+      type: "input_audio",
+      audio_url: "data:audio/wav;base64," + "AB".repeat(8192),
+    }));
   const rows = [{ type: "session_meta", payload: {} }];
   const add = (type, payload) => rows.push({ type, payload });
   for (let i = 0; i < 8; i++) {
@@ -1616,7 +1705,11 @@ function fixture(mode) {
     add("compacted", {
       message: "",
       replacement_history: [
-        { type: "message", role: "user", content: mode === "tools" ? [] : images(2 + i) },
+        {
+          type: "message",
+          role: "user",
+          content: mode === "tools" ? [] : mode === "audio" ? clips(2 + i) : images(2 + i),
+        },
       ],
     });
   }
@@ -1702,17 +1795,17 @@ self.onmessage = async (e) => {
 </script>
 <script>
 "use strict";
-const labels={"main":"Repeat share of file","demo":"SYNTHETIC","busy":"Reading locally","names":{"echo":"Repeated","fresh":"All distinct","tools":"Tool-heavy","file":"LOCAL FILE"},"facts":["Inline payloads","Distinct payloads","Repeat occurrences","Checkpoints"],"groups":{"checkpoint":"Checkpoints","tools":"Tool outputs","responses":"Other responses","events":"Events","state":"State and context","other":"Unknown records","invalid":"Malformed lines","empty":"Blank lines"},"errors":{"read":"Could not read this file. Check it is intact or try the CLI.","one":"Choose one file at a time.","crypto":"SHA-256 unavailable. Use HTTPS or open an offline copy.","limit":"File or image count exceeds the limits below.","compressed":"Unknown compression or incomplete file.","unknown":"No supported Codex records found. Check the file format.","gzip":"Gzip unavailable. Try the CLI.","zstd":"Could not read Zstd. Check the file, the 32 MiB window limit and WebAssembly support, or use the CLI.","changed":"The file may have changed. Use a closed file.","worker":"Local worker unavailable. Try a recent browser or the CLI.","count":"Consistency check failed. Results discarded."}};
+const labels={"main":"Repeat media share of file","demo":"SYNTHETIC","busy":"Reading locally","names":{"echo":"Repeated","fresh":"All distinct","tools":"Tool-heavy","file":"LOCAL FILE","audio":"Audio"},"facts":["Inline payloads","Distinct payloads","Repeat occurrences","Checkpoints"],"groups":{"checkpoint":"Checkpoints","tools":"Tool outputs","responses":"Other responses","events":"Events","state":"State and context","other":"Unknown records","invalid":"Malformed lines","empty":"Blank lines"},"errors":{"read":"Could not read this file. Check it is intact or try the CLI.","one":"Choose one file at a time.","crypto":"SHA-256 unavailable. Use HTTPS or open an offline copy.","limit":"File or media count exceeds the limits below.","compressed":"Unknown compression or incomplete file.","unknown":"No supported Codex records found. Check the file format.","gzip":"Gzip unavailable. Try the CLI.","zstd":"Could not read Zstd. Check the file, the 32 MiB window limit and WebAssembly support, or use the CLI.","changed":"The file may have changed. Use a closed file.","worker":"Local worker unavailable. Try a recent browser or the CLI.","count":"Consistency check failed. Results discarded."}};
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 function formatReport(d, lang) {
   const z = lang === "zh",
-    m = d.images,
+    m = d.media,
     g = d.groups;
   const mib = (x) => (x === 0 ? "0" : x < 10486 ? "<0.01" : (x / 1048576).toFixed(2));
   const ratio = m.unique ? (m.count / m.unique).toFixed(2) + "×" : "—";
   return [
-    "Rollout Weight · v1 · " + (z ? "本地扫描，未上传文件" : "local scan, no file upload"),
+    "Rollout Weight · v2 · " + (z ? "本地扫描，未上传文件" : "local scan, no file upload"),
     z
       ? `逻辑大小 ${mib(d.bytes)} MiB，${d.lines} 行，识别 ${d.known} 行，格式异常 ${g.invalid.count} 行`
       : `Logical ${mib(d.bytes)} MiB · ${d.lines} lines · ${d.known} recognized · ${g.invalid.count} malformed`,
@@ -1720,16 +1813,19 @@ function formatReport(d, lang) {
       ? `压缩记录 ${g.checkpoint.count} 条，共 ${mib(g.checkpoint.bytes)} MiB。最长一行 ${mib(d.largest)} MiB`
       : `Checkpoints ${g.checkpoint.count} · ${mib(g.checkpoint.bytes)} MiB · largest line ${mib(d.largest)} MiB`,
     z
-      ? `内嵌图片载荷 ${m.count} 次，${m.unique} 种，重复 ${m.repeats} 次，平均 ${ratio}，最多 ${m.most} 次`
+      ? `内嵌媒体载荷 ${m.count} 次，${m.unique} 种，重复 ${m.repeats} 次，平均 ${ratio}，最多 ${m.most} 次`
       : `Inline payloads ${m.count} · distinct ${m.unique} · repeats ${m.repeats} · mean ${ratio} · max ${m.most}`,
     z
-      ? `图片编码 ${mib(m.bytes)} MiB，重复 ${mib(m.repeatBytes)} MiB，其中替换历史占 ${mib(m.repeatHistoryBytes)} MiB`
-      : `Encoded images ${mib(m.bytes)} MiB · repeated ${mib(m.repeatBytes)} MiB · of which in replacement history ${mib(m.repeatHistoryBytes)} MiB`,
+      ? `媒体编码 ${mib(m.bytes)} MiB，重复 ${mib(m.repeatBytes)} MiB，其中替换历史占 ${mib(m.repeatHistoryBytes)} MiB`
+      : `Encoded media ${mib(m.bytes)} MiB · repeated ${mib(m.repeatBytes)} MiB · of which in replacement history ${mib(m.repeatHistoryBytes)} MiB`,
     z
-      ? `达到最高出现次数的编码 ${m.tiedForMost} 种。替换历史中有图片的压缩记录 ${m.historyRows} 条`
-      : `Payloads at max frequency ${m.tiedForMost} · checkpoints with inline images in replacement history ${m.historyRows}`,
+      ? `图片 ${d.images.count} 次，重复 ${d.images.repeats} 次（${mib(d.images.repeatBytes)} MiB）。音频 ${d.audio.count} 次，重复 ${d.audio.repeats} 次（${mib(d.audio.repeatBytes)} MiB）`
+      : `Images ${d.images.count}, ${d.images.repeats} repeats (${mib(d.images.repeatBytes)} MiB) · audio ${d.audio.count}, ${d.audio.repeats} repeats (${mib(d.audio.repeatBytes)} MiB)`,
     z
-      ? `未识别或空行 ${g.other.count + g.empty.count} 行。跳过的可疑图片字段 ${m.excluded} 个。`
+      ? `达到最高出现次数的编码 ${m.tiedForMost} 种。替换历史中有内嵌媒体的压缩记录 ${m.historyRows} 条`
+      : `Payloads at max frequency ${m.tiedForMost} · checkpoints with inline media in replacement history ${m.historyRows}`,
+    z
+      ? `未识别或空行 ${g.other.count + g.empty.count} 行。跳过的候选媒体字段 ${m.excluded} 个。`
       : `Unknown or blank ${g.other.count + g.empty.count} · excluded image candidates ${m.excluded}.`,
     z
       ? "仅统计受支持字段内的编码。重复量不能推算请求、计费、可释放空间或故障原因。"
@@ -1777,7 +1873,10 @@ function stop() {
   by("select").hidden = false;
   by("pick").value = "";
 }
+const hero = document.querySelector("h1"),
+  mainTitle = hero.textContent;
 function reset() {
+  hero.textContent = mainTitle;
   stop();
   last = null;
   by("output").hidden = true;
@@ -1801,6 +1900,7 @@ function reset() {
     "detail",
     "status",
     "history",
+    "layers",
   ])
     by(id).replaceChildren();
   const c = by("card");
@@ -1852,10 +1952,16 @@ function begin(mode, file) {
   }
 }
 function explain(d, mode) {
-  const m = d.images,
+  const m = d.media,
     g = d.groups;
   let heading, finding;
-  if (mode === "echo" || mode === "fresh") {
+  if (mode === "audio") {
+    heading = tr("重复次数还是 43，换成了同一段音频", "The same 43 repeats, all from one clip");
+    finding = tr(
+      "切回“图片重复”。两份文件大小相同，重复字节也一样。这个示例的 8 张图片都不同，另外 44 次写入的是同一段音频编码。",
+      "Switch back to Repeated. Both files have the same size and the same repeated bytes. Here all eight image payloads are distinct. One audio payload appears 44 times.",
+    );
+  } else if (mode === "echo" || mode === "fresh") {
     heading = tr(
       "同样大，重复量相差 " + bytes(43 * 16384),
       "Same size. " + bytes(43 * 16384) + " apart in repeats.",
@@ -1872,16 +1978,16 @@ function explain(d, mode) {
     finding = tr(
       "这里按文件顺序认定首次出现。有 " +
         num(m.repeatRows) +
-        " 行包含重复图片编码。用下表核实占空间最多的是哪类记录，不能据此推断它被发送了几次。",
+        " 行包含重复媒体编码。用下表核实占空间最多的是哪类记录，不能据此推断它被发送了几次。",
       "First occurrence follows file order. Repeated payloads occur in " +
         num(m.repeatRows) +
         " lines. Use the table to see which records account for the bytes. Disk copies cannot tell you what was sent.",
     );
   } else if (m.count > 0) {
-    heading = tr("在可识别的图片编码里，未发现重复", "No matching repeats among recognized payloads");
+    heading = tr("在可识别的媒体编码里，未发现重复", "No matching repeats among recognized payloads");
     finding = tr(
-      "相同画面经过缩放或重新编码后可能不同。再检查工具返回和压缩记录各占多少。",
-      "Resizing or re-encoding can give the same scene a new payload. Check the relative size of tool outputs and checkpoints below.",
+      "相同的图片或音频重新编码后可能不同。再检查工具返回和压缩记录各占多少。",
+      "Re-encoding can change an image or audio payload. Check the relative size of tool outputs and checkpoints below.",
     );
   } else {
     const leader = ranked(d)[0][0];
@@ -1890,8 +1996,8 @@ function explain(d, mode) {
       labels.groups[leader] + " account for the most bytes",
     );
     finding = tr(
-      "没有读到支持格式的内嵌图片。只写文件引用、图片在别处保存、换了记录格式，都可能得到这个结果。",
-      "No supported inline images were found. File references, externally stored media and other log formats can all produce this result.",
+      "没有读到支持格式的内嵌图片或音频。只写文件引用、媒体在别处保存、换了记录格式，都可能得到这个结果。",
+      "No supported inline images or audio were found. File references, externally stored media and other log formats can all produce this result.",
     );
   }
   by("heading").textContent = heading;
@@ -1913,7 +2019,7 @@ function render({ data: d, mode, codec, size }) {
   for (const a of actions) a.setAttribute("aria-pressed", String(a.dataset.case === mode));
   by("clear").hidden = !file;
   by("output").hidden = false;
-  const m = d.images,
+  const m = d.media,
     ext = file ? (codec === "plain" ? "JSONL" : codec === "gzip" ? "GZIP" : "ZSTD") : labels.demo;
   by("tag").textContent = ext + "  /  " + labels.names[mode];
   by("weight").textContent =
@@ -1928,6 +2034,30 @@ function render({ data: d, mode, codec, size }) {
       const block = node("div");
       block.append(node("b", num(value)), node("span", labels.facts[i]));
       return block;
+    }),
+  );
+  if (d.audio.bytes > d.images.bytes)
+    hero.textContent = tr("这段音频，存了几次？", "How often was that audio saved?");
+  const layers = by("layers");
+  layers.hidden = !d.audio.count;
+  layers.replaceChildren(
+    ...[d.images, d.audio].map((v, i) => {
+      const entry = node("div");
+      entry.append(
+        node("strong", i ? tr("音频", "Audio") : tr("图片", "Images")),
+        node(
+          "span",
+          tr(`${num(v.count)} 次 · ${bytes(v.bytes)}`, `${num(v.count)} entries · ${bytes(v.bytes)}`),
+        ),
+        node(
+          "b",
+          tr(
+            `重复 ${num(v.repeats)} 次 · ${bytes(v.repeatBytes)}`,
+            `${num(v.repeats)} repeats · ${bytes(v.repeatBytes)}`,
+          ),
+        ),
+      );
+      return entry;
     }),
   );
   draw(d);
@@ -1948,16 +2078,16 @@ function render({ data: d, mode, codec, size }) {
       }),
   );
   by("limits").textContent = tr(
-    `最长一行 ${bytes(d.largest)}。所有图片编码共 ${bytes(m.bytes)}，其中重复 ${bytes(m.repeatBytes)}，重复中属于替换历史的部分为 ${bytes(m.repeatHistoryBytes)}。`,
-    `Largest line ${bytes(d.largest)}. Encoded image data ${bytes(m.bytes)}. Of ${bytes(m.repeatBytes)} repeated, ${bytes(m.repeatHistoryBytes)} are in replacement history.`,
+    `最长一行 ${bytes(d.largest)}。所有媒体编码共 ${bytes(m.bytes)}，其中重复 ${bytes(m.repeatBytes)}，重复中属于替换历史的部分为 ${bytes(m.repeatHistoryBytes)}。`,
+    `Largest line ${bytes(d.largest)}. Encoded media ${bytes(m.bytes)}. Of ${bytes(m.repeatBytes)} repeated, ${bytes(m.repeatHistoryBytes)} are in replacement history.`,
   );
   const most = tr(
     `共有 ${num(m.tiedForMost)} 种编码达到最高频次，每种出现 ${num(m.most)} 次。`,
     `${num(m.tiedForMost)} distinct payloads reach the maximum frequency of ${num(m.most)} each. `,
   );
   const all = tr(
-    `${num(gcount(d))} 条压缩记录中，有 ${num(m.historyRows)} 条在替换历史中包含内嵌图片。每条压缩记录的替换历史里都出现的编码有 ${num(m.everyHistory)} 种。`,
-    `${num(m.historyRows)} of ${num(gcount(d))} checkpoints contain inline images in replacement history. Payloads present in the replacement history of every checkpoint: ${num(m.everyHistory)}.`,
+    `${num(gcount(d))} 条压缩记录中，有 ${num(m.historyRows)} 条在替换历史中包含内嵌图片或音频。每条压缩记录的替换历史里都出现的编码有 ${num(m.everyHistory)} 种。`,
+    `${num(m.historyRows)} of ${num(gcount(d))} checkpoints contain inline media in replacement history. Payloads present in the replacement history of every checkpoint: ${num(m.everyHistory)}.`,
   );
   by("history").textContent = m.repeats ? most + (gcount(d) ? all : "") : "";
   by("status").textContent =
@@ -2025,7 +2155,7 @@ function postcard({ data: d, mode }) {
     mint = "#88e0bf",
     orange = "#ff834f",
     slate = "#648086";
-  const m = d.images,
+  const m = d.media,
     p = pct(m.repeatBytes, d.bytes);
   const fill = (x, y, w, h, col) => {
     g.fillStyle = col;
@@ -2085,6 +2215,19 @@ function postcard({ data: d, mode }) {
   label(p, 55, 352, 159, 700, orange, 515);
   label(labels.main, 64, 427, 35, 650, white, 506);
   label(bytes(m.repeatBytes) + "  /  " + bytes(d.bytes), 64, 489, 32, 510, gray, 500);
+  if (d.audio.count)
+    label(
+      tr(
+        "重复次数 · 图片 " + num(d.images.repeats) + "　音频 " + num(d.audio.repeats),
+        "Repeats · Images " + num(d.images.repeats) + " / Audio " + num(d.audio.repeats),
+      ),
+      64,
+      542,
+      24,
+      600,
+      mint,
+      495,
+    );
   const x = 608,
     y = 246,
     w = 766,
@@ -2218,7 +2361,7 @@ drop.ondrop = (e) => {
   if (files.length !== 1) return fail("one");
   begin("file", files[0]);
 };
-begin("echo");
+begin(location.hash === "#audio" ? "audio" : location.hash === "#distinct" ? "fresh" : "echo");
 
 </script>
 <script type="text/plain" id="licenses">Rollout Weight

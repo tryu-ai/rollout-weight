@@ -5,7 +5,7 @@
 const RolloutWeight = (() => {
   const BLOCK = 128 * 1024,
     SLICE = 1024 * 1024;
-  const KEYS = new Set(["payload", "type", "images", "image_url", "replacement_history"]);
+  const KEYS = new Set(["payload", "type", "images", "image_url", "audio_url", "replacement_history"]);
   const TYPES = new Set([
     "session_meta",
     "turn_context",
@@ -28,8 +28,8 @@ const RolloutWeight = (() => {
     "local_shell_call_output",
     "computer_call_output",
   ]);
-  const MAX_IMAGES = 300000,
-    MAX_LINE_IMAGES = 50000,
+  const MAX_MEDIA = 300000,
+    MAX_LINE_MEDIA = 50000,
     MAX_DEPTH = 256,
     MAX_BYTES = 64 * 1024 ** 3;
   const isB64 = new Uint8Array(256);
@@ -42,8 +42,25 @@ const RolloutWeight = (() => {
   }
   const blank = () => ({ count: 0, bytes: 0 });
   const bin = () => ({ lines: 0, bytes: 0, checkpoint: 0, first: 0, repeat: 0 });
+  const counts = () => ({
+    count: 0,
+    unique: 0,
+    bytes: 0,
+    repeats: 0,
+    repeatBytes: 0,
+    history: 0,
+    historyBytes: 0,
+    repeatHistory: 0,
+    repeatHistoryBytes: 0,
+    most: 0,
+    tiedForMost: 0,
+    everyHistory: 0,
+    historyRows: 0,
+    repeatRows: 0,
+    excluded: 0,
+  });
   const createReport = () => ({
-    format: "rollout-weight/1",
+    format: "rollout-weight/2",
     bytes: 0,
     lines: 0,
     largest: 0,
@@ -58,23 +75,9 @@ const RolloutWeight = (() => {
       invalid: blank(),
       empty: blank(),
     },
-    images: {
-      count: 0,
-      unique: 0,
-      bytes: 0,
-      repeats: 0,
-      repeatBytes: 0,
-      history: 0,
-      historyBytes: 0,
-      repeatHistory: 0,
-      repeatHistoryBytes: 0,
-      most: 0,
-      tiedForMost: 0,
-      everyHistory: 0,
-      historyRows: 0,
-      repeatRows: 0,
-      excluded: 0,
-    },
+    images: counts(),
+    audio: counts(),
+    media: counts(),
     bins: [],
     linesPerBin: 1,
   });
@@ -117,8 +120,7 @@ const RolloutWeight = (() => {
   }
   function collect(out, line, seen) {
     const kind = category(line),
-      c = out.groups[kind],
-      m = out.images;
+      c = out.groups[kind];
     c.bytes += line.bytes;
     c.count++;
     out.bytes += line.bytes;
@@ -128,58 +130,72 @@ const RolloutWeight = (() => {
       repeat = 0;
     if (!["other", "invalid", "empty"].includes(kind)) {
       out.known++;
-      m.excluded += line.excluded;
-      for (const img of line.images) {
-        if (++m.count > MAX_IMAGES) failure("limit");
-        const key = img.n + "|" + img.parts.join("");
+      out.images.excluded += line.excluded;
+      out.audio.excluded += line.audioExcluded;
+      out.media.excluded += line.excluded + line.audioExcluded;
+      let historyMask = 0,
+        repeatMask = 0;
+      for (const item of line.candidates) {
+        if (out.media.count >= MAX_MEDIA) failure("limit");
+        // Separate the two families even when the encoded text is identical.
+        const bit = item.audio ? 2 : 1,
+          detail = item.audio ? out.audio : out.images;
+        const key = bit + "|" + item.n + "|" + item.parts.join("");
         let entry = seen.get(key);
         if (!entry) {
-          entry = { n: 0, lastHistory: 0, rows: 0 };
+          entry = { n: 0, lastHistory: 0, rows: 0, audio: item.audio };
           seen.set(key, entry);
         }
         const copies = ++entry.n;
-        const history = kind === "checkpoint" && img.inside;
-        // A single checkpoint may contain the same payload more than once.
+        const history = kind === "checkpoint" && item.inside;
         if (history && entry.lastHistory !== out.lines) {
+          historyMask |= bit;
           entry.lastHistory = out.lines;
           entry.rows++;
         }
-        m.bytes += img.n;
-        m.most = Math.max(m.most, copies);
-        if (history) {
-          m.history++;
-          m.historyBytes += img.n;
-        }
         if (copies > 1) {
-          repeat += img.n;
-          m.repeatBytes += img.n;
-          m.repeats++;
+          repeatMask |= bit;
+          repeat += item.n;
+        } else first += item.n;
+        for (const m of [out.media, detail]) {
+          m.count++;
+          m.bytes += item.n;
+          m.most = Math.max(copies, m.most);
           if (history) {
-            m.repeatHistory++;
-            m.repeatHistoryBytes += img.n;
+            m.history++;
+            m.historyBytes += item.n;
           }
-        } else {
-          first += img.n;
-          m.unique++;
+          if (copies > 1) {
+            m.repeats++;
+            m.repeatBytes += item.n;
+            if (history) {
+              m.repeatHistory++;
+              m.repeatHistoryBytes += item.n;
+            }
+          } else m.unique++;
         }
       }
+      if (historyMask) out.media.historyRows++;
+      if (repeatMask) out.media.repeatRows++;
+      if (historyMask & 1) out.images.historyRows++;
+      if (historyMask & 2) out.audio.historyRows++;
+      if (repeatMask & 1) out.images.repeatRows++;
+      if (repeatMask & 2) out.audio.repeatRows++;
     }
-    if (repeat) m.repeatRows++;
-    if (kind === "checkpoint" && line.images.some((i) => i.inside)) m.historyRows++;
     putBin(out, line.bytes, kind === "checkpoint", first, repeat);
   }
 
   // Whole-file identity isn't required. For a single payload, compare its length
   // and the ordered SHA-256 digests of fixed-size blocks, ignoring chunk splits.
-  // Only bytes inside matching JSON strings reach Web Crypto. Never decode pixels.
+  // Only bytes inside matching JSON strings reach Web Crypto. Never decode media.
   class Fingerprints {
     constructor() {
       this.scratch = new Uint8Array(BLOCK);
       this.pending = [];
       this.bytes = 0;
     }
-    begin(inside) {
-      this.payload = { n: 0, inside, parts: [] };
+    begin(inside, audio) {
+      this.payload = { n: 0, inside, audio, parts: [] };
       this.pad = 0;
       this.at = 0;
       this.invalid = false;
@@ -240,7 +256,8 @@ const RolloutWeight = (() => {
     type: "",
     subtype: "",
     payload: false,
-    images: [],
+    candidates: [],
+    audioExcluded: 0,
     excluded: 0,
   });
   const white = (c) => c === 32 || c === 9 || c === 13;
@@ -282,11 +299,11 @@ const RolloutWeight = (() => {
       this.text = "";
       this.escape = 0;
       this.utf = 0;
-      this.image = false;
+      this.inMedia = false;
       this.unicode = 0;
     }
     capture(c) {
-      if (this.image) {
+      if (this.inMedia) {
         this.f.push(c);
         return;
       }
@@ -297,30 +314,38 @@ const RolloutWeight = (() => {
         return;
       }
       this.text += String.fromCharCode(c);
-      if (this.kind === 4) {
+      if (this.kind === 4 || this.kind === 6) {
         if (this.text.length === 5 && this.text.toLowerCase() !== "data:") {
           this.kind = 0;
           return;
         }
         if (c === 44) {
-          if (/^data:image\/[a-z0-9.+-]+;base64,$/i.test(this.text)) {
-            this.f.begin(this.inside);
-            this.image = true;
+          const audio = this.kind === 6;
+          const valid = audio
+            ? /^data:audio\/[a-z0-9.+-]+;base64,$/i.test(this.text)
+            : /^data:image\/[a-z0-9.+-]+;base64,$/i.test(this.text);
+          if (valid) {
+            this.f.begin(this.inside, audio);
+            this.inMedia = true;
           } else {
-            if (/^data:image\//i.test(this.text)) this.row.excluded++;
+            if (/^data:(?:image|audio)\//i.test(this.text)) this.exclude();
             this.kind = 0;
           }
         }
       }
     }
+    exclude() {
+      if (this.kind === 6) this.row.audioExcluded++;
+      else this.row.excluded++;
+    }
     endString() {
       const value = this.text;
-      if (this.image) {
+      if (this.inMedia) {
         const p = this.f.finish();
         if (p) {
-          if (this.row.images.length === MAX_LINE_IMAGES) failure("limit");
-          this.row.images.push(p);
-        } else this.row.excluded++;
+          if (this.row.candidates.length === MAX_LINE_MEDIA) failure("limit");
+          this.row.candidates.push(p);
+        } else this.exclude();
       } else if (this.kind === 1 || this.kind === 5) {
         const top = this.stack[this.stack.length - 1];
         top.key = KEYS.has(value) ? value : "";
@@ -332,7 +357,8 @@ const RolloutWeight = (() => {
         top.state = "colon";
       } else if (this.kind === 2) this.row.type = TYPES.has(value) ? value : "";
       else if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
-      else if (this.kind === 4 && /^data:image\//i.test(value)) this.row.excluded++;
+      else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
+        this.exclude();
       this.mode = 0;
       this.text = "";
     }
@@ -453,7 +479,15 @@ const RolloutWeight = (() => {
       if (c === S) {
         const image = p?.inPayload && (k === "image_url" || (p.array && p.slot === "images"));
         return this.startString(
-          image ? 4 : k === "type" && depth === 1 ? 2 : k === "type" && p?.payload ? 3 : 0,
+          image
+            ? 4
+            : p?.inPayload && k === "audio_url"
+              ? 6
+              : k === "type" && depth === 1
+                ? 2
+                : k === "type" && p?.payload
+                  ? 3
+                  : 0,
           !!p?.inside,
         );
       }
@@ -474,13 +508,13 @@ const RolloutWeight = (() => {
       const row = this.row;
       if (this.stack.length || !(this.mode === 0 || (this.mode === 2 && numberOK(this.num))))
         row.bad = true;
-      if (row.images.length || this.queue.length) this.queue.push(row);
+      if (row.candidates.length || this.queue.length) this.queue.push(row);
       else collect(this.report, row, this.seen);
       this.row = newLine();
       this.stack.length = 0;
       this.mode = 0;
       this.text = "";
-      this.image = false;
+      this.inMedia = false;
       this.f.payload = null;
     }
     async flush() {
@@ -515,7 +549,7 @@ const RolloutWeight = (() => {
           if (this.mode === 1 && !this.escape && !this.utf) {
             // Skip long text and base64 runs without allocating a JS string for the line.
             let j = i;
-            if (this.image) {
+            if (this.inMedia) {
               let at = this.f.at;
               const final = Math.min(until, i + BLOCK - at);
               while (j < final && isB64[buf[j]]) j++;
@@ -553,12 +587,19 @@ const RolloutWeight = (() => {
       const out = this.report;
       const checkpoints = out.groups.checkpoint.count;
       for (const v of this.seen.values()) {
-        if (v.n === out.images.most) out.images.tiedForMost++;
-        if (checkpoints && v.rows === checkpoints) out.images.everyHistory++;
+        for (const m of [out.media, v.audio ? out.audio : out.images]) {
+          if (v.n === m.most) m.tiedForMost++;
+          if (checkpoints && v.rows === checkpoints) m.everyHistory++;
+        }
       }
       this.seen.clear();
       this.f.clear();
-      if (out.bytes !== this.offset || out.images.bytes > out.bytes) failure("count");
+      if (
+        out.bytes !== this.offset ||
+        out.media.bytes > out.bytes ||
+        out.images.bytes + out.audio.bytes !== out.media.bytes
+      )
+        failure("count");
       return out;
     }
   }

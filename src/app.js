@@ -37,7 +37,10 @@ function stop() {
   by("select").hidden = false;
   by("pick").value = "";
 }
+const hero = document.querySelector("h1"),
+  mainTitle = hero.textContent;
 function reset() {
+  hero.textContent = mainTitle;
   stop();
   last = null;
   by("output").hidden = true;
@@ -61,6 +64,7 @@ function reset() {
     "detail",
     "status",
     "history",
+    "layers",
   ])
     by(id).replaceChildren();
   const c = by("card");
@@ -112,10 +116,16 @@ function begin(mode, file) {
   }
 }
 function explain(d, mode) {
-  const m = d.images,
+  const m = d.media,
     g = d.groups;
   let heading, finding;
-  if (mode === "echo" || mode === "fresh") {
+  if (mode === "audio") {
+    heading = tr("重复次数还是 43，换成了同一段音频", "The same 43 repeats, all from one clip");
+    finding = tr(
+      "切回“图片重复”。两份文件大小相同，重复字节也一样。这个示例的 8 张图片都不同，另外 44 次写入的是同一段音频编码。",
+      "Switch back to Repeated. Both files have the same size and the same repeated bytes. Here all eight image payloads are distinct. One audio payload appears 44 times.",
+    );
+  } else if (mode === "echo" || mode === "fresh") {
     heading = tr(
       "同样大，重复量相差 " + bytes(43 * 16384),
       "Same size. " + bytes(43 * 16384) + " apart in repeats.",
@@ -132,16 +142,16 @@ function explain(d, mode) {
     finding = tr(
       "这里按文件顺序认定首次出现。有 " +
         num(m.repeatRows) +
-        " 行包含重复图片编码。用下表核实占空间最多的是哪类记录，不能据此推断它被发送了几次。",
+        " 行包含重复媒体编码。用下表核实占空间最多的是哪类记录，不能据此推断它被发送了几次。",
       "First occurrence follows file order. Repeated payloads occur in " +
         num(m.repeatRows) +
         " lines. Use the table to see which records account for the bytes. Disk copies cannot tell you what was sent.",
     );
   } else if (m.count > 0) {
-    heading = tr("在可识别的图片编码里，未发现重复", "No matching repeats among recognized payloads");
+    heading = tr("在可识别的媒体编码里，未发现重复", "No matching repeats among recognized payloads");
     finding = tr(
-      "相同画面经过缩放或重新编码后可能不同。再检查工具返回和压缩记录各占多少。",
-      "Resizing or re-encoding can give the same scene a new payload. Check the relative size of tool outputs and checkpoints below.",
+      "相同的图片或音频重新编码后可能不同。再检查工具返回和压缩记录各占多少。",
+      "Re-encoding can change an image or audio payload. Check the relative size of tool outputs and checkpoints below.",
     );
   } else {
     const leader = ranked(d)[0][0];
@@ -150,8 +160,8 @@ function explain(d, mode) {
       labels.groups[leader] + " account for the most bytes",
     );
     finding = tr(
-      "没有读到支持格式的内嵌图片。只写文件引用、图片在别处保存、换了记录格式，都可能得到这个结果。",
-      "No supported inline images were found. File references, externally stored media and other log formats can all produce this result.",
+      "没有读到支持格式的内嵌图片或音频。只写文件引用、媒体在别处保存、换了记录格式，都可能得到这个结果。",
+      "No supported inline images or audio were found. File references, externally stored media and other log formats can all produce this result.",
     );
   }
   by("heading").textContent = heading;
@@ -173,7 +183,7 @@ function render({ data: d, mode, codec, size }) {
   for (const a of actions) a.setAttribute("aria-pressed", String(a.dataset.case === mode));
   by("clear").hidden = !file;
   by("output").hidden = false;
-  const m = d.images,
+  const m = d.media,
     ext = file ? (codec === "plain" ? "JSONL" : codec === "gzip" ? "GZIP" : "ZSTD") : labels.demo;
   by("tag").textContent = ext + "  /  " + labels.names[mode];
   by("weight").textContent =
@@ -188,6 +198,30 @@ function render({ data: d, mode, codec, size }) {
       const block = node("div");
       block.append(node("b", num(value)), node("span", labels.facts[i]));
       return block;
+    }),
+  );
+  if (d.audio.bytes > d.images.bytes)
+    hero.textContent = tr("这段音频，存了几次？", "How often was that audio saved?");
+  const layers = by("layers");
+  layers.hidden = !d.audio.count;
+  layers.replaceChildren(
+    ...[d.images, d.audio].map((v, i) => {
+      const entry = node("div");
+      entry.append(
+        node("strong", i ? tr("音频", "Audio") : tr("图片", "Images")),
+        node(
+          "span",
+          tr(`${num(v.count)} 次 · ${bytes(v.bytes)}`, `${num(v.count)} entries · ${bytes(v.bytes)}`),
+        ),
+        node(
+          "b",
+          tr(
+            `重复 ${num(v.repeats)} 次 · ${bytes(v.repeatBytes)}`,
+            `${num(v.repeats)} repeats · ${bytes(v.repeatBytes)}`,
+          ),
+        ),
+      );
+      return entry;
     }),
   );
   draw(d);
@@ -208,16 +242,16 @@ function render({ data: d, mode, codec, size }) {
       }),
   );
   by("limits").textContent = tr(
-    `最长一行 ${bytes(d.largest)}。所有图片编码共 ${bytes(m.bytes)}，其中重复 ${bytes(m.repeatBytes)}，重复中属于替换历史的部分为 ${bytes(m.repeatHistoryBytes)}。`,
-    `Largest line ${bytes(d.largest)}. Encoded image data ${bytes(m.bytes)}. Of ${bytes(m.repeatBytes)} repeated, ${bytes(m.repeatHistoryBytes)} are in replacement history.`,
+    `最长一行 ${bytes(d.largest)}。所有媒体编码共 ${bytes(m.bytes)}，其中重复 ${bytes(m.repeatBytes)}，重复中属于替换历史的部分为 ${bytes(m.repeatHistoryBytes)}。`,
+    `Largest line ${bytes(d.largest)}. Encoded media ${bytes(m.bytes)}. Of ${bytes(m.repeatBytes)} repeated, ${bytes(m.repeatHistoryBytes)} are in replacement history.`,
   );
   const most = tr(
     `共有 ${num(m.tiedForMost)} 种编码达到最高频次，每种出现 ${num(m.most)} 次。`,
     `${num(m.tiedForMost)} distinct payloads reach the maximum frequency of ${num(m.most)} each. `,
   );
   const all = tr(
-    `${num(gcount(d))} 条压缩记录中，有 ${num(m.historyRows)} 条在替换历史中包含内嵌图片。每条压缩记录的替换历史里都出现的编码有 ${num(m.everyHistory)} 种。`,
-    `${num(m.historyRows)} of ${num(gcount(d))} checkpoints contain inline images in replacement history. Payloads present in the replacement history of every checkpoint: ${num(m.everyHistory)}.`,
+    `${num(gcount(d))} 条压缩记录中，有 ${num(m.historyRows)} 条在替换历史中包含内嵌图片或音频。每条压缩记录的替换历史里都出现的编码有 ${num(m.everyHistory)} 种。`,
+    `${num(m.historyRows)} of ${num(gcount(d))} checkpoints contain inline media in replacement history. Payloads present in the replacement history of every checkpoint: ${num(m.everyHistory)}.`,
   );
   by("history").textContent = m.repeats ? most + (gcount(d) ? all : "") : "";
   by("status").textContent =
@@ -285,7 +319,7 @@ function postcard({ data: d, mode }) {
     mint = "#88e0bf",
     orange = "#ff834f",
     slate = "#648086";
-  const m = d.images,
+  const m = d.media,
     p = pct(m.repeatBytes, d.bytes);
   const fill = (x, y, w, h, col) => {
     g.fillStyle = col;
@@ -345,6 +379,19 @@ function postcard({ data: d, mode }) {
   label(p, 55, 352, 159, 700, orange, 515);
   label(labels.main, 64, 427, 35, 650, white, 506);
   label(bytes(m.repeatBytes) + "  /  " + bytes(d.bytes), 64, 489, 32, 510, gray, 500);
+  if (d.audio.count)
+    label(
+      tr(
+        "重复次数 · 图片 " + num(d.images.repeats) + "　音频 " + num(d.audio.repeats),
+        "Repeats · Images " + num(d.images.repeats) + " / Audio " + num(d.audio.repeats),
+      ),
+      64,
+      542,
+      24,
+      600,
+      mint,
+      495,
+    );
   const x = 608,
     y = 246,
     w = 766,
@@ -478,4 +525,4 @@ drop.ondrop = (e) => {
   if (files.length !== 1) return fail("one");
   begin("file", files[0]);
 };
-begin("echo");
+begin(location.hash === "#audio" ? "audio" : location.hash === "#distinct" ? "fresh" : "echo");

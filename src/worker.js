@@ -3,15 +3,20 @@ const { Reader } = RolloutWeight;
 
 function fixture(mode) {
   // Each of the first two demos uses the same record shapes and field lengths.
-  // Data URLs are test strings, not decodable images.
+  // Data URLs are test strings, not decodable media.
   let seq = 0;
   const images = (count) =>
     Array.from({ length: count }, (_, index) => {
-      const tag = mode === "fresh" ? seq++ : index;
+      const tag = mode === "fresh" || mode === "audio" ? seq++ : index;
       const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
       const token = alphabet[(tag >> 6) % 64] + alphabet[tag % 64];
       return { type: "input_image", image_url: "data:image/png;base64," + token.repeat(8192) };
     });
+  const clips = (count) =>
+    Array.from({ length: count }, () => ({
+      type: "input_audio",
+      audio_url: "data:audio/wav;base64," + "AB".repeat(8192),
+    }));
   const rows = [{ type: "session_meta", payload: {} }];
   const add = (type, payload) => rows.push({ type, payload });
   for (let i = 0; i < 8; i++) {
@@ -29,7 +34,11 @@ function fixture(mode) {
     add("compacted", {
       message: "",
       replacement_history: [
-        { type: "message", role: "user", content: mode === "tools" ? [] : images(2 + i) },
+        {
+          type: "message",
+          role: "user",
+          content: mode === "tools" ? [] : mode === "audio" ? clips(2 + i) : images(2 + i),
+        },
       ],
     });
   }

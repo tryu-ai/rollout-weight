@@ -32,8 +32,8 @@ async function scan(bytes, step = 0) {
   assert.equal(add(Object.values(out.groups), "count"), out.lines);
   assert.equal(add(out.bins, "bytes"), out.bytes);
   assert.equal(add(out.bins, "lines"), out.lines);
-  assert.equal(add(out.bins, "repeat"), out.images.repeatBytes);
-  assert.equal(add(out.bins, "first") + out.images.repeatBytes, out.images.bytes);
+  assert.equal(add(out.bins, "repeat"), out.media.repeatBytes);
+  assert.equal(add(out.bins, "first") + out.media.repeatBytes, out.media.bytes);
   for (const x of out.bins) assert(x.first + x.repeat <= x.bytes);
   assert(out.bins.length <= 64);
   assert.equal(out.images.repeats + out.images.unique, out.images.count);
@@ -375,4 +375,53 @@ test("Reproducible 3,324 occurrence synthetic stress case", async () => {
   assert.equal(o.images.everyHistory, 7);
   assert.equal(o.groups.checkpoint.count, 133);
   assert.equal(o.lines, 136);
+});
+
+test("Inline audio is separate from images, even with identical encoded text", async () => {
+  const clip = { type: "input_audio", audio_url: "data:audio/wav;base64,YWJj" };
+  const im = picture("YWJj");
+  const raw = [
+    item({
+      content: [
+        clip,
+        im,
+        { audio_url: "data:image/png;base64,YWJj" },
+        { audio_url: "data:audio/wav;base64,!" },
+        { text: JSON.stringify(clip) },
+      ],
+    }),
+    history([clip, im, clip]),
+    history([clip]),
+  ]
+    .map(toLine)
+    .join("");
+  for (const split of [1, 3, 25, 3072]) {
+    const o = await scan(raw, split);
+    assert.equal(o.audio.count, 4);
+    assert.equal(o.audio.repeats, 3);
+    assert.equal(o.audio.unique, 1);
+    assert.equal(o.audio.excluded, 2);
+    assert.equal(o.images.count, 2);
+    assert.equal(o.images.repeats, 1);
+    assert.equal(o.media.count, 6);
+    assert.equal(o.media.unique, 2);
+    assert.equal(o.media.most, 4);
+    assert.equal(o.media.everyHistory, 1);
+    assert.equal(o.media.repeatRows, 2);
+    assert.equal(o.media.historyRows, 2);
+    assert.equal(o.media.repeatBytes, 16);
+    assert.equal(o.audio.repeatHistoryBytes, 12);
+  }
+});
+test("Mixed-media generator gives independently known totals", async () => {
+  const f = spawnSync(process.execPath, [join(__dirname, "mixed.cjs")], { maxBuffer: 1024 * 1024 });
+  assert.equal(f.status, 0);
+  const o = await scan(f.stdout, 1023);
+  assert.equal(o.images.bytes, 37888);
+  assert.equal(o.audio.bytes, 87168);
+  assert.equal(o.media.bytes, 125056);
+  assert.equal(o.media.repeatBytes, 109284);
+  assert.equal(o.media.repeats, 54);
+  assert.equal(o.media.unique, 6);
+  assert.equal(o.media.repeatBytes, o.images.repeatBytes + o.audio.repeatBytes);
 });

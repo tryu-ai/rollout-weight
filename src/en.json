@@ -6,12 +6,12 @@
   "readme": "README.md",
   "cover": "cover.png",
   "title": "How many times was that image saved? · Rollout Weight",
-  "desc": "Find repeated inline image data, checkpoints and tool outputs in a Codex session file. Read JSONL, Zstd or Gzip locally in one offline page. No log uploads.",
+  "desc": "Find repeated inline images and audio, checkpoints and tool outputs in a Codex session file. Read JSONL, Zstd or Gzip locally in one offline page. No log uploads.",
   "more": "Resources",
   "offline": "Save offline",
   "kicker": "CODEX   /   SESSION INSPECTOR",
   "hero": "How many times was that image saved?",
-  "sub": "Why can one Codex session take gigabytes? See how much comes from repeated image data, checkpoints and tool outputs.",
+  "sub": "Why can one Codex session take gigabytes? Check repeated images and audio, compaction records and tool outputs.",
   "choose": "Choose a local log",
   "drop": "or drop one .jsonl, .zst or .gz file here",
   "cancel": "Cancel",
@@ -30,9 +30,9 @@
   "examples": "Try a sample",
   "echo": "Repeated",
   "fresh": "All distinct",
-  "tools": "Tool-heavy",
+  "tools": "Tools",
   "clear": "Clear results",
-  "ratio": "Repeat image data as a share of the file",
+  "ratio": "Repeat media as a share of the file",
   "again": "Repeated",
   "once": "First seen",
   "other_bytes": "Other bytes",
@@ -42,13 +42,13 @@
   "end": "End",
   "export": "Preview a card",
   "source": "Where are the bytes?",
-  "overlap": "Each line counts once, including its line ending. This table already includes the image bytes above. All sizes are measured after decompression.",
+  "overlap": "Each line counts once, including its line ending. This table already includes the media bytes above. All sizes are measured after decompression.",
   "group": "Record type",
   "count": "Lines",
   "bytes": "Size",
   "fraction": "Share",
   "method": "What do the numbers mean?",
-  "method_body": "<p><strong>A clue.</strong> A public issue describes one session file around 2.7 GiB. How much is repeated image data? How much is tool output? Switch between the two equal-size synthetic examples above. Orange marks repeated image data.</p><p><strong>Reading the chart.</strong> Bars follow line order and show bytes per group of lines. A dot marks a group with a <code>compacted</code> record. Repeats follow the first occurrence of a matching Base64 image payload in <code>image_url</code> or <code>images[]</code> fields under <code>payload</code>. No pixels are decoded.</p><p><strong>Limits.</strong> Re-encoding an image can change the match. These counts cannot establish uploads, cost, cause or recoverable disk space. Keep session files intact. Up to 64 GiB logical data, 300,000 image occurrences per file, 50,000 per line and a 32 MiB Zstd window.</p>",
+  "method_body": "<p><strong>A clue.</strong> A public issue describes one session file around 2.7 GiB. How much is repeated media? How much is tool output? Switch between the two equal-size synthetic examples above. Orange marks repeated media.</p><p><strong>Reading the chart.</strong> Bars follow line order and show bytes per group of lines. A dot marks a group with a <code>compacted</code> record. Repeats follow the first occurrence of a matching Base64 image or audio payload in <code>image_url</code>, <code>images[]</code> or <code>audio_url</code> fields under <code>payload</code>. Images and audio are counted separately. No media is decoded.</p><p><strong>Limits.</strong> Re-encoding a file can change the match. These counts cannot establish uploads, cost, cause or recoverable disk space. Keep session files intact. Up to 64 GiB logical data, 300,000 media occurrences per file, 50,000 per line and a 32 MiB Zstd window.</p>",
   "audit": "Source and matching rules",
   "case": "Original issue",
   "footer": "Independent open source project. Unaffiliated with OpenAI.",
@@ -60,14 +60,15 @@
   "copy": "Copy summary",
   "text": "Review text summary",
   "labels": {
-    "main": "Repeat share of file",
+    "main": "Repeat media share of file",
     "demo": "SYNTHETIC",
     "busy": "Reading locally",
     "names": {
       "echo": "Repeated",
       "fresh": "All distinct",
       "tools": "Tool-heavy",
-      "file": "LOCAL FILE"
+      "file": "LOCAL FILE",
+      "audio": "Audio"
     },
     "facts": [
       "Inline payloads",
@@ -89,7 +90,7 @@
       "read": "Could not read this file. Check it is intact or try the CLI.",
       "one": "Choose one file at a time.",
       "crypto": "SHA-256 unavailable. Use HTTPS or open an offline copy.",
-      "limit": "File or image count exceeds the limits below.",
+      "limit": "File or media count exceeds the limits below.",
       "compressed": "Unknown compression or incomplete file.",
       "unknown": "No supported Codex records found. Check the file format.",
       "gzip": "Gzip unavailable. Try the CLI.",
@@ -98,5 +99,7 @@
       "worker": "Local worker unavailable. Try a recent browser or the CLI.",
       "count": "Consistency check failed. Results discarded."
     }
-  }
+  },
+  "audio": "Audio",
+  "soundcase": "Audio report"
 }

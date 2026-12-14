@@ -89,6 +89,19 @@ def verify(page, z):
     page.wait_for_selector('[data-case="fresh"][aria-pressed=true]')
     assert page.evaluate("last.data.bytes") == total
     assert page.evaluate("last.data.images.repeats") == 0
+    page.click('[data-case="audio"]')
+    page.wait_for_selector('[data-case="audio"][aria-pressed=true]')
+    assert page.evaluate("last.data.bytes") == total
+    assert page.evaluate(
+        "last.data.media.repeats===43 && last.data.audio.repeats===43 && last.data.images.repeats===0"
+    )
+    assert page.locator("#layers").is_visible()
+    for width in [320, 375, 390, 706, 1024, 1280]:
+        page.set_viewport_size({"width": width, "height": 920})
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
+    page.click("#export")
+    assert ("音频 44" if z else "audio 44") in page.locator("#report").text_content()
+    page.keyboard.press("Escape")
     page.click('[data-case="tools"]')
     page.wait_for_selector('[data-case="tools"][aria-pressed=true]')
     assert page.evaluate("last.data.groups.tools.bytes/last.data.bytes") > 0.95
