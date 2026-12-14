@@ -148,11 +148,22 @@ def check_browser(b, base, lang, saved, all_cases):
         assert [int(x.replace(",", "")) for x in checks] == [
             ref["media"][k] for k in ("distinct", "within", "across")
         ]
-        assert p.is_visible("#coverage .attention") == (key in ("coverage", "no_media"))
+        assert p.is_visible("#coverage .attention") == (
+            key in ("coverage", "no_media", "referenced", "only_references")
+        )
+        if ref["imageReferences"]:
+            assert "2" in p.inner_text("#coverage .refs")
+            assert TAG not in p.inner_text("#coverage")
+            if key == "only_references":
+                assert ref["media"]["count"] == 0
+            if key == "referenced":
+                assert ref["media"]["count"] == 2
+        else:
+            assert not p.locator("#coverage .refs").count()
         answer = download(p, "#download")
         assert json.loads(answer) == ref, key
         assert TAG.encode() not in answer and TAG not in p.inner_text("body")
-        if key == "coverage":
+        if key in ("coverage", "referenced"):
             layouts()
             p.click('[data-sample="separate"]')
             expect(p.locator("#after")).to_have_text("0")

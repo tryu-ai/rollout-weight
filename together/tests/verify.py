@@ -139,10 +139,17 @@ def expected_report(group, stored=None):
                 for x in obj:
                     collect(x)
             if isinstance(obj, dict):
+                if (
+                    obj.get("type") == "input_image"
+                    and isinstance(obj.get("file_id"), str)
+                    and obj["file_id"]
+                ):
+                    counts0["imageReferences"] += 1
                 for k, v in obj.items():
                     if k in ("image_url", "audio_url", "images"):
                         for u in v if k == "images" else [v]:
                             if not isinstance(u, str):
+                                collect(u)
                                 continue
                             kind = "audio" if k == "audio_url" else "image"
                             if not u.startswith("data:" + kind + "/"):
@@ -197,6 +204,7 @@ def expected_report(group, stored=None):
         "excluded",
         "unclassified",
         "noMatches",
+        "imageReferences",
     ):
         out[key] = counts0[key]
     for key in ("images", "audio", "media"):
@@ -254,6 +262,36 @@ def alternates(groups):
     )
     return dict(
         pair=[first, second],
+        referenced=[
+            row(
+                "response_item",
+                type="message",
+                content=[
+                    dict(type="input_image", image_url=pic),
+                    dict(file_id=TAG, type="input_image"),
+                ],
+            ),
+            row(
+                "compacted",
+                replacement_history=[
+                    dict(type="input_image", file_id=TAG),
+                    dict(type="other", file_id=TAG),
+                    dict(type="input_image", image_url=pic),
+                ],
+            ),
+        ],
+        only_references=[
+            row(
+                "response_item",
+                type="message",
+                content=[dict(type="input_image", file_id=TAG)],
+            ),
+            row(
+                "event_msg",
+                type="user_message",
+                images=[dict(file_id=TAG, type="input_image")],
+            ),
+        ],
         coverage=[first, second, coverage],
         no_media=[
             row("session_meta", note=TAG),

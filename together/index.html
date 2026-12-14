@@ -813,6 +813,13 @@ h1,
 .lead {
   text-wrap: pretty;
 }
+#turns {
+  display: inline-block;
+  padding: 10px 0;
+  min-height: 44px;
+  line-height: 1.7;
+  text-underline-offset: 3px;
+}
 </style>
 </head>
 <body>
@@ -893,12 +900,14 @@ h1,
 <p>All 200 occurrences have a match in another file. That measures overlap. Adding it to 198 and 1 would double count. Matching characters cannot establish deletable space, model input or billing.</p>
 <details><summary>What matches?</summary>
 <p>Within recognized payloads we check image_url, audio_url and direct strings in images arrays. Matching uses the unescaped Base64 text. Image and audio keys are separate. Subtypes within each family are ignored. Re-encoding and padding changes can prevent matches. No media or file references are opened.</p>
+<p>An input_image object with a non-empty string file_id counts as one image file reference. References are reported separately. The reader never resolves them or compares IDs.</p>
 <p>Unclassified candidate strings can be references, other text or unsupported formats. Zero matches cannot establish absence of media. Media in unknown or malformed lines is skipped. Session relationships are never inferred.</p>
 </details>
 <details><summary>Large files, limits and privacy</summary>
 <p>Limits before and after decompression are 64 GiB per file and 512 GiB per set. Up to one million matches per file, 50,000 per line, 200,000 distinct encodings and 50,331,648 key characters per batch. Zstd windows up to 32 MiB. Large inputs can be slow. Try a small set first.</p>
 <p>The browser cannot reliably detect hard links, copied files or incomplete selections. Check your scope. The worker holds temporary fingerprints and ends on completion or cancellation. The page does not write browser storage. Browser extensions, system dialogs and download history are outside its control. Use trusted inputs only.</p>
 </details>
+<p class="small"><a id="turns" rel="noreferrer" href="https://tryu-ai.github.io/rollout-weight/turns/">One attachment. How many requests carried it? Compare eight local trials ↗</a></p>
 <details><summary>Evidence and reproduction</summary>
 <p>Users reported similar images in several files. The samples test the accounting of two kinds of repetition. We have no access to the reporters' files. <a href="https://github.com/openai/codex/issues/35470" rel="noreferrer">#35470 ↗</a> · <a href="https://github.com/openai/codex/issues/42518" rel="noreferrer">#42518 ↗</a></p>
 <p><a href="https://github.com/tryu-ai/rollout-weight/tree/main/together" rel="noreferrer">Source, CLI, tests and instructions ↗</a></p>
@@ -1161,7 +1170,15 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 const RolloutWeight = (() => {
   const BLOCK = 128 * 1024,
     SLICE = 1024 * 1024;
-  const KEYS = new Set(["payload", "type", "images", "image_url", "audio_url", "replacement_history"]);
+  const KEYS = new Set([
+    "payload",
+    "type",
+    "images",
+    "image_url",
+    "audio_url",
+    "file_id",
+    "replacement_history",
+  ]);
   const TYPES = new Set([
     "session_meta",
     "turn_context",
@@ -1221,6 +1238,7 @@ const RolloutWeight = (() => {
     lines: 0,
     largest: 0,
     known: 0,
+    imageReferences: 0,
     groups: {
       checkpoint: blank(),
       tools: blank(),
@@ -1286,6 +1304,7 @@ const RolloutWeight = (() => {
       repeat = 0;
     if (!["other", "invalid", "empty"].includes(kind)) {
       out.known++;
+      out.imageReferences += line.imageReferences;
       out.images.excluded += line.excluded;
       out.audio.excluded += line.audioExcluded;
       out.media.excluded += line.excluded + line.audioExcluded;
@@ -1421,6 +1440,7 @@ const RolloutWeight = (() => {
     payload: false,
     candidates: [],
     fields: 0,
+    imageReferences: 0,
     audioExcluded: 0,
     excluded: 0,
   });
@@ -1477,6 +1497,12 @@ const RolloutWeight = (() => {
         this.f.push(c);
         return;
       }
+      // Only presence matters. Never construct, fingerprint or compare a file ID.
+      if (this.kind === 8) {
+        this.stack[this.stack.length - 1].hasFileId = true;
+        this.kind = 0;
+        return;
+      }
       if (!this.kind || this.kind === 5) return;
       if (c > 127 || this.text.length >= 96) {
         this.kind = this.kind === 1 ? 5 : 0;
@@ -1526,8 +1552,10 @@ const RolloutWeight = (() => {
         }
         top.state = "colon";
       } else if (this.kind === 2) this.row.type = TYPES.has(value) ? value : "";
-      else if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
-      else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
+      else if (this.kind === 3 || this.kind === 7) {
+        if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
+        if (value === "input_image") this.stack[this.stack.length - 1].imageInput = true;
+      } else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
         this.exclude();
       this.mode = 0;
       this.text = "";
@@ -1606,6 +1634,8 @@ const RolloutWeight = (() => {
         const end = p.array ? 93 : 125;
         if (p.state === "first" || p.state === "after") {
           if (c === end) {
+            // Match only sibling fields in a single input_image object, in either order.
+            if (p.imageInput && p.hasFileId) record.imageReferences++;
             arr.pop();
             return;
           }
@@ -1640,6 +1670,8 @@ const RolloutWeight = (() => {
           payload,
           inside,
           inPayload: !!(payload || p?.inPayload),
+          imageInput: false,
+          hasFileId: false,
           key: "",
           keys: c === 91 ? null : new Set(),
           state: "first",
@@ -1648,18 +1680,14 @@ const RolloutWeight = (() => {
       }
       if (c === S) {
         const image = p?.inPayload && (k === "image_url" || (p.array && p.slot === "images"));
-        return this.startString(
-          image
-            ? 4
-            : p?.inPayload && k === "audio_url"
-              ? 6
-              : k === "type" && depth === 1
-                ? 2
-                : k === "type" && p?.payload
-                  ? 3
-                  : 0,
-          !!p?.inside,
-        );
+        let kind = 0;
+        if (image) kind = 4;
+        else if (p?.inPayload && k === "audio_url") kind = 6;
+        else if (k === "type" && depth === 1) kind = 2;
+        else if (k === "type" && p?.payload) kind = 3;
+        else if (k === "type" && p?.inPayload) kind = 7;
+        else if (k === "file_id" && p?.inPayload) kind = 8;
+        return this.startString(kind, !!p?.inside);
       }
       if (c === 45 || digit(c)) {
         this.mode = 2;
@@ -1881,6 +1909,7 @@ const FileOverlap = (() => {
       bytes: 0,
       lines: 0,
       known: 0,
+      imageReferences: 0,
       invalid: 0,
       other: 0,
       blank: 0,
@@ -1928,6 +1957,7 @@ const FileOverlap = (() => {
         out.bytes += report.bytes;
         out.lines += report.lines;
         out.known += report.known;
+        out.imageReferences += report.imageReferences;
         out.invalid += report.groups.invalid.count;
         out.other += report.groups.other.count;
         out.blank += report.groups.empty.count;
@@ -2299,6 +2329,7 @@ function showDemo(key) {
         r.stored !== 3 * 9925 ||
         m.bytes !== 36 * 684 ||
         r.invalid ||
+        r.imageReferences ||
         r.unclassified
       )
         return failed(warnings.count);
@@ -2398,7 +2429,14 @@ function paint(r) {
     ? t("重合范围不另加到下面三项。", "Do not add that overlap to the three parts below.")
     : t("无法由此排除文件引用和其他媒体。", "This cannot rule out references or other media.");
   set("scope", recap + " " + note);
-  const warning = !!(r.noMatches || r.other || r.invalid || r.excluded || r.unclassified);
+  const warning = !!(
+    r.imageReferences ||
+    r.noMatches ||
+    r.other ||
+    r.invalid ||
+    r.excluded ||
+    r.unclassified
+  );
   const details = el("div", undefined, warning ? "attention" : "");
   const caption = t(
     "共 " +
@@ -2443,7 +2481,22 @@ function paint(r) {
     el("b", warning ? t("先检查覆盖范围", "Check coverage first") : t("统计范围", "Coverage")),
     el("p", caption + " " + gaps),
   );
-  if (warning)
+  if (r.imageReferences)
+    details.append(
+      el(
+        "p",
+        t(
+          "另有 " +
+            num(r.imageReferences) +
+            " 处图片文件引用。只统计了引用次数，未获取或比较这些图片。",
+          "Image file references: " +
+            num(r.imageReferences) +
+            ". Only occurrences were counted. No files were fetched or compared by ID.",
+        ),
+        "refs",
+      ),
+    );
+  if (warning && (r.noMatches || r.unclassified || r.invalid || r.other || r.excluded))
     details.append(
       el(
         "p",

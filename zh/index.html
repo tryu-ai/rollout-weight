@@ -945,6 +945,13 @@ pre {
     font-size: 0.75rem;
   }
 }
+#turns {
+  display: inline-block;
+  padding: 10px 0;
+  min-height: 44px;
+  line-height: 1.7;
+  text-underline-offset: 3px;
+}
 </style>
 </head>
 <body>
@@ -1020,6 +1027,7 @@ pre {
 </section>
 <section class="methods" id="method">
 <h2>怎样理解这份结果？</h2>
+<p><a id="turns" href="https://tryu-ai.github.io/rollout-weight/turns/zh/" rel="noreferrer">只附一张图，几次请求带上它？看八组本机对照 ↗</a></p>
 <p><strong>一条线索。</strong> 有位用户报告单个会话文件约 2.7 GiB。要分清是图片反复写入，还是大段工具输出，先点上面两个同样大的合成示例。橙色部分标出重复出现的媒体编码。</p><p><strong>怎么看。</strong> 横轴按文件行号排列，柱高表示这组记录的字节数。白点表示含 <code>compacted</code> 记录。重复按文件顺序判断，支持 <code>payload</code> 内 <code>image_url</code> 、<code>images[]</code> 和 <code>audio_url</code> 中常见的 Base64 图片和音频数据网址。比较编码本身，图像和音频分开判断，不解码媒体。</p><p><strong>边界。</strong> 相同内容重新编码可能不匹配。结果无法说明上传次数、模型费用、故障原因或可释放磁盘空间。不要据此删改会话。每次最多读取 64 GiB 逻辑数据、30 万次媒体载荷，每行最多 5 万次，Zstd 窗口上限 32 MiB。</p>
 <p><a href="https://github.com/tryu-ai/rollout-weight/blob/main/README.zh.md" rel="noreferrer">查看源码与判定规则 ↗</a>　<a href="https://github.com/openai/codex/issues/67805" rel="noreferrer">原始问题报告 ↗</a>　<a href="https://github.com/openai/codex/issues/67674" rel="noreferrer">音频案例 ↗</a></p>
 </section></main>
@@ -1040,7 +1048,15 @@ pre {
 const RolloutWeight = (() => {
   const BLOCK = 128 * 1024,
     SLICE = 1024 * 1024;
-  const KEYS = new Set(["payload", "type", "images", "image_url", "audio_url", "replacement_history"]);
+  const KEYS = new Set([
+    "payload",
+    "type",
+    "images",
+    "image_url",
+    "audio_url",
+    "file_id",
+    "replacement_history",
+  ]);
   const TYPES = new Set([
     "session_meta",
     "turn_context",
@@ -1100,6 +1116,7 @@ const RolloutWeight = (() => {
     lines: 0,
     largest: 0,
     known: 0,
+    imageReferences: 0,
     groups: {
       checkpoint: blank(),
       tools: blank(),
@@ -1165,6 +1182,7 @@ const RolloutWeight = (() => {
       repeat = 0;
     if (!["other", "invalid", "empty"].includes(kind)) {
       out.known++;
+      out.imageReferences += line.imageReferences;
       out.images.excluded += line.excluded;
       out.audio.excluded += line.audioExcluded;
       out.media.excluded += line.excluded + line.audioExcluded;
@@ -1300,6 +1318,7 @@ const RolloutWeight = (() => {
     payload: false,
     candidates: [],
     fields: 0,
+    imageReferences: 0,
     audioExcluded: 0,
     excluded: 0,
   });
@@ -1356,6 +1375,12 @@ const RolloutWeight = (() => {
         this.f.push(c);
         return;
       }
+      // Only presence matters. Never construct, fingerprint or compare a file ID.
+      if (this.kind === 8) {
+        this.stack[this.stack.length - 1].hasFileId = true;
+        this.kind = 0;
+        return;
+      }
       if (!this.kind || this.kind === 5) return;
       if (c > 127 || this.text.length >= 96) {
         this.kind = this.kind === 1 ? 5 : 0;
@@ -1405,8 +1430,10 @@ const RolloutWeight = (() => {
         }
         top.state = "colon";
       } else if (this.kind === 2) this.row.type = TYPES.has(value) ? value : "";
-      else if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
-      else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
+      else if (this.kind === 3 || this.kind === 7) {
+        if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
+        if (value === "input_image") this.stack[this.stack.length - 1].imageInput = true;
+      } else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
         this.exclude();
       this.mode = 0;
       this.text = "";
@@ -1485,6 +1512,8 @@ const RolloutWeight = (() => {
         const end = p.array ? 93 : 125;
         if (p.state === "first" || p.state === "after") {
           if (c === end) {
+            // Match only sibling fields in a single input_image object, in either order.
+            if (p.imageInput && p.hasFileId) record.imageReferences++;
             arr.pop();
             return;
           }
@@ -1519,6 +1548,8 @@ const RolloutWeight = (() => {
           payload,
           inside,
           inPayload: !!(payload || p?.inPayload),
+          imageInput: false,
+          hasFileId: false,
           key: "",
           keys: c === 91 ? null : new Set(),
           state: "first",
@@ -1527,18 +1558,14 @@ const RolloutWeight = (() => {
       }
       if (c === S) {
         const image = p?.inPayload && (k === "image_url" || (p.array && p.slot === "images"));
-        return this.startString(
-          image
-            ? 4
-            : p?.inPayload && k === "audio_url"
-              ? 6
-              : k === "type" && depth === 1
-                ? 2
-                : k === "type" && p?.payload
-                  ? 3
-                  : 0,
-          !!p?.inside,
-        );
+        let kind = 0;
+        if (image) kind = 4;
+        else if (p?.inPayload && k === "audio_url") kind = 6;
+        else if (k === "type" && depth === 1) kind = 2;
+        else if (k === "type" && p?.payload) kind = 3;
+        else if (k === "type" && p?.inPayload) kind = 7;
+        else if (k === "file_id" && p?.inPayload) kind = 8;
+        return this.startString(kind, !!p?.inside);
       }
       if (c === 45 || digit(c)) {
         this.mode = 2;
@@ -1891,7 +1918,14 @@ function formatReport(d, lang) {
       : `Payloads at max frequency ${m.tiedForMost} · checkpoints with inline media in replacement history ${m.historyRows}`,
     z
       ? `未识别或空行 ${g.other.count + g.empty.count} 行。跳过的候选媒体字段 ${m.excluded} 个。`
-      : `Unknown or blank ${g.other.count + g.empty.count} · excluded image candidates ${m.excluded}.`,
+      : `Unknown or blank ${g.other.count + g.empty.count} · excluded media candidates ${m.excluded}.`,
+    ...(d.imageReferences
+      ? [
+          z
+            ? `另有 ${d.imageReferences} 处图片文件引用，未获取或比较引用的图片。`
+            : `Image file references: ${d.imageReferences}. No files fetched or IDs compared.`,
+        ]
+      : []),
     z
       ? "仅统计受支持字段内的编码。重复量不能推算请求、计费、可释放空间或故障原因。"
       : "Supported fields only. Repetition does not establish requests, charges, recoverable space or a cause.",
@@ -2096,11 +2130,23 @@ function explain(d, mode) {
   }
   by("heading").textContent = heading;
   by("finding").textContent = finding;
-  by("caution").hidden = !(g.invalid.count || g.other.count || m.excluded);
-  by("caution").textContent = tr(
-    `另有 ${num(g.invalid.count)} 行格式异常、${num(g.other.count)} 行未识别和 ${num(m.excluded)} 个被略过的候选载荷。检查是否仍在写入或版本不兼容。`,
-    `${num(g.invalid.count)} malformed lines, ${num(g.other.count)} unknown lines and ${num(m.excluded)} excluded candidates. Check for an active writer or a format change.`,
-  );
+  const notices = [];
+  if (d.imageReferences)
+    notices.push(
+      tr(
+        `另有 ${num(d.imageReferences)} 处图片文件引用。只统计了引用次数，未获取或比较这些图片。`,
+        `Image file references: ${num(d.imageReferences)}. Only the occurrences were counted. No files were fetched or compared by ID.`,
+      ),
+    );
+  if (g.invalid.count || g.other.count || m.excluded)
+    notices.push(
+      tr(
+        `另有 ${num(g.invalid.count)} 行格式异常、${num(g.other.count)} 行未识别和 ${num(m.excluded)} 个被略过的候选载荷。检查是否仍在写入或版本不兼容。`,
+        `${num(g.invalid.count)} malformed lines, ${num(g.other.count)} unknown lines and ${num(m.excluded)} excluded candidates. Check for an active writer or a format change.`,
+      ),
+    );
+  by("caution").textContent = notices.join(" ");
+  by("caution").hidden = notices.length === 0;
 }
 function gcount(d) {
   return d.groups.checkpoint.count;
@@ -2362,9 +2408,9 @@ function postcard({ data: d, mode }) {
     label(labels.facts[i], 64 + i * 333, 731, 28, 530, gray, 311);
   });
   fill(64, 785, 1312, 2, "#3c5559");
-  const partial = d.groups.invalid.count || d.groups.other.count || m.excluded;
+  const partial = d.groups.invalid.count || d.groups.other.count || m.excluded || d.imageReferences;
   const scope = partial
-    ? tr("部分内容未识别 · 仅统计支持字段", "Partial scan · supported fields only")
+    ? tr("仅统计匹配的内嵌媒体", "Matched inline media only")
     : tr("按解压后的字节计算", "Share of logical bytes");
   label(
     scope + tr(" · 不能推算费用或可释放空间", " · No billing or savings estimate"),

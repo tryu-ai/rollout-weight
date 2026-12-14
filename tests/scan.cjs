@@ -425,3 +425,38 @@ test("Mixed-media generator gives independently known totals", async () => {
   assert.equal(o.media.unique, 6);
   assert.equal(o.media.repeatBytes, o.images.repeatBytes + o.audio.repeatBytes);
 });
+
+test("Opaque input_image references are tallied per object, even without inline content", async () => {
+  const label = "NOT_A_REAL_FILE_" + "x".repeat(1024);
+  const ref = { type: "input_image", file_id: label };
+  const data =
+    toLine(item({ content: [ref, { file_id: label, type: "input_image" }, picture()] })) +
+    toLine(history([ref, { type: "input_image", nested: { file_id: label } }])) +
+    toLine(
+      item({
+        content: [
+          { type: "file", file_id: label },
+          { type: "input_image", file_id: null },
+          { type: "input_image", file_id: "" },
+          { type: "input_image", file_id: 7 },
+        ],
+      }),
+    ) +
+    toLine({ type: "unrecognized", payload: ref }) +
+    toLine({ type: "event_msg", other: ref, payload: {} }) +
+    '{"type":"event_msg","payload":{"ty\\u0070e":"input_imag\\u0065","file\\u005fid":"\\u0078"}}\n' +
+    '{"type":"event_msg","payload":{"type":"input_image","file_id":"x","file_id":"x"}}\n' +
+    '{"type":"event_msg","payload":{"type":"input_image","file_id":"x"}\n';
+  for (const step of [0, 1, 31, 509]) {
+    const v = await scan(data, step);
+    assert.equal(v.imageReferences, 4);
+    assert.equal(v.groups.invalid.count, 2);
+    assert.equal(v.images.count, 1);
+    assert.equal(v.images.unique, 1);
+    assert.equal(v.images.repeats, 0);
+    assert.equal(v.media.excluded, 0);
+    assert(!JSON.stringify(v).includes("NOT_A_REAL_FILE_"));
+    assert.match(formatReport(v, "en"), /Image file references: 4/);
+    assert.match(formatReport(v, "zh"), /4 处图片文件引用/);
+  }
+});

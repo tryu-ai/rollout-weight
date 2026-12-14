@@ -28,7 +28,14 @@ function formatReport(d, lang) {
       : `Payloads at max frequency ${m.tiedForMost} · checkpoints with inline media in replacement history ${m.historyRows}`,
     z
       ? `未识别或空行 ${g.other.count + g.empty.count} 行。跳过的候选媒体字段 ${m.excluded} 个。`
-      : `Unknown or blank ${g.other.count + g.empty.count} · excluded image candidates ${m.excluded}.`,
+      : `Unknown or blank ${g.other.count + g.empty.count} · excluded media candidates ${m.excluded}.`,
+    ...(d.imageReferences
+      ? [
+          z
+            ? `另有 ${d.imageReferences} 处图片文件引用，未获取或比较引用的图片。`
+            : `Image file references: ${d.imageReferences}. No files fetched or IDs compared.`,
+        ]
+      : []),
     z
       ? "仅统计受支持字段内的编码。重复量不能推算请求、计费、可释放空间或故障原因。"
       : "Supported fields only. Repetition does not establish requests, charges, recoverable space or a cause.",

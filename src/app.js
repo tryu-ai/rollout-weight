@@ -195,11 +195,23 @@ function explain(d, mode) {
   }
   by("heading").textContent = heading;
   by("finding").textContent = finding;
-  by("caution").hidden = !(g.invalid.count || g.other.count || m.excluded);
-  by("caution").textContent = tr(
-    `另有 ${num(g.invalid.count)} 行格式异常、${num(g.other.count)} 行未识别和 ${num(m.excluded)} 个被略过的候选载荷。检查是否仍在写入或版本不兼容。`,
-    `${num(g.invalid.count)} malformed lines, ${num(g.other.count)} unknown lines and ${num(m.excluded)} excluded candidates. Check for an active writer or a format change.`,
-  );
+  const notices = [];
+  if (d.imageReferences)
+    notices.push(
+      tr(
+        `另有 ${num(d.imageReferences)} 处图片文件引用。只统计了引用次数，未获取或比较这些图片。`,
+        `Image file references: ${num(d.imageReferences)}. Only the occurrences were counted. No files were fetched or compared by ID.`,
+      ),
+    );
+  if (g.invalid.count || g.other.count || m.excluded)
+    notices.push(
+      tr(
+        `另有 ${num(g.invalid.count)} 行格式异常、${num(g.other.count)} 行未识别和 ${num(m.excluded)} 个被略过的候选载荷。检查是否仍在写入或版本不兼容。`,
+        `${num(g.invalid.count)} malformed lines, ${num(g.other.count)} unknown lines and ${num(m.excluded)} excluded candidates. Check for an active writer or a format change.`,
+      ),
+    );
+  by("caution").textContent = notices.join(" ");
+  by("caution").hidden = notices.length === 0;
 }
 function gcount(d) {
   return d.groups.checkpoint.count;
@@ -461,9 +473,9 @@ function postcard({ data: d, mode }) {
     label(labels.facts[i], 64 + i * 333, 731, 28, 530, gray, 311);
   });
   fill(64, 785, 1312, 2, "#3c5559");
-  const partial = d.groups.invalid.count || d.groups.other.count || m.excluded;
+  const partial = d.groups.invalid.count || d.groups.other.count || m.excluded || d.imageReferences;
   const scope = partial
-    ? tr("部分内容未识别 · 仅统计支持字段", "Partial scan · supported fields only")
+    ? tr("仅统计匹配的内嵌媒体", "Matched inline media only")
     : tr("按解压后的字节计算", "Share of logical bytes");
   label(
     scope + tr(" · 不能推算费用或可释放空间", " · No billing or savings estimate"),

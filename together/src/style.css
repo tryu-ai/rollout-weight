@@ -793,3 +793,10 @@ h1,
 .lead {
   text-wrap: pretty;
 }
+#turns {
+  display: inline-block;
+  padding: 10px 0;
+  min-height: 44px;
+  line-height: 1.7;
+  text-underline-offset: 3px;
+}

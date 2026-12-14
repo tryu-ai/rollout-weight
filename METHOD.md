@@ -10,6 +10,12 @@ One file, in file order. The reader streams UTF-8 JSON Lines. It never asks for 
 
 A file's **logical size** is the length of the decoded stream, before parsing JSON. Repetitive data may already compress extremely well. Repeated bytes describe the structure of the log. They do not establish how much disk space could be reclaimed.
 
+## File references and requests
+
+The single and multiple file reports also include an additive `imageReferences` count. In recognized payloads, count each object with a direct `type` of `input_image` and a nonempty string `file_id` once, regardless of field order. The reader keeps a presence flag and never compares, prints or looks up IDs. This counts occurrences, not distinct files. A repeated ID does not add to inline repeats. In a mixed object the inline field is checked independently. Duplicate tracked keys including `file_id` mark the line as malformed. A zero reference count does not rule out other forms of storage. See the [upstream file-backed image test](https://github.com/openai/codex/blob/2cf1fa1e9ed5bbb516d47a21a4c22dd4b23111aa/codex-rs/core/tests/suite/image_rollout.rs#L398-L476).
+
+A local rollout alone cannot establish transmission. [Eight controlled local trials](turns/README.md) compare persisted image fields to received request bodies. No live model, token or cost measurements.
+
 ## Supported records
 
 The `rollout-weight/2` output keeps the previous `images` counters and introduces separate `audio` and combined `media` counters. Graph bins use the combined counters. A row with both kinds is one row, so do not add per-kind row counts. Earlier `rollout-weight/1` results measured only images.

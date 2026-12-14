@@ -1,0 +1,151 @@
+{
+  "client": "codex-cli 0.159.2",
+  "endpoint": "loopback HTTP fixture",
+  "pngSHA256": {
+    "A": "a87a809f57dda304b28b9d7ff662ed4c938b8480aaf850cc69359ab61ea8ab3f",
+    "B": "521fa598954a4b79dd5a2b700664e5750b34936e3fe0647f1572d1b665a2f382",
+    "C": "93dece7e292144339a4b52a66e01ad27205624c8ef28dd0174f89651a2d81504"
+  },
+  "cases": [
+    {
+      "name": "first",
+      "resumed": true,
+      "attached": [
+        "A",
+        "",
+        ""
+      ],
+      "logs": [
+        "A"
+      ],
+      "requests": [
+        "A",
+        "A",
+        "A"
+      ]
+    },
+    {
+      "name": "middle",
+      "resumed": true,
+      "attached": [
+        "",
+        "A",
+        ""
+      ],
+      "logs": [
+        "A"
+      ],
+      "requests": [
+        "",
+        "A",
+        "A"
+      ]
+    },
+    {
+      "name": "last",
+      "resumed": true,
+      "attached": [
+        "",
+        "",
+        "A"
+      ],
+      "logs": [
+        "A"
+      ],
+      "requests": [
+        "",
+        "",
+        "A"
+      ]
+    },
+    {
+      "name": "repeat",
+      "resumed": true,
+      "attached": [
+        "A",
+        "A",
+        "A"
+      ],
+      "logs": [
+        "AAA"
+      ],
+      "requests": [
+        "A",
+        "AA",
+        "AAA"
+      ]
+    },
+    {
+      "name": "distinct",
+      "resumed": true,
+      "attached": [
+        "A",
+        "B",
+        "C"
+      ],
+      "logs": [
+        "ABC"
+      ],
+      "requests": [
+        "A",
+        "AB",
+        "ABC"
+      ]
+    },
+    {
+      "name": "fresh",
+      "resumed": false,
+      "attached": [
+        "A",
+        "A",
+        "A"
+      ],
+      "logs": [
+        "A",
+        "A",
+        "A"
+      ],
+      "requests": [
+        "A",
+        "A",
+        "A"
+      ]
+    },
+    {
+      "name": "mix",
+      "resumed": false,
+      "attached": [
+        "A",
+        "B",
+        "AB"
+      ],
+      "logs": [
+        "A",
+        "B",
+        "AB"
+      ],
+      "requests": [
+        "A",
+        "B",
+        "AB"
+      ]
+    },
+    {
+      "name": "empty",
+      "resumed": true,
+      "attached": [
+        "",
+        "",
+        ""
+      ],
+      "logs": [
+        ""
+      ],
+      "requests": [
+        "",
+        "",
+        ""
+      ]
+    }
+  ]
+}

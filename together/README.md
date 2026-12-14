@@ -37,6 +37,8 @@ node together/compare.cjs --json -- a.jsonl b.jsonl.zst
 
 Only explicit regular files. The CLI checks for duplicate file identities and changed metadata. Use stable inputs on trusted filesystems. Exit **0** means the scan completed, **4** means a report exists but malformed lines were skipped, and **2** means no usable report. Even on exit 0, check `noMatches` (files), `other` (unknown records), `excluded` (rejected media candidates) and `unclassified` (other candidate strings, including possible references). An input without any recognized records fails the comparison.
 
+The new `imageReferences` field counts occurrences of `input_image` objects with a nonempty string `file_id`. It is separate from the inline counts. The ID is never compared or exposed. See the [request experiment](../turns/README.md) for a second limitation of interpreting log counts.
+
 ### What matches
 
 - See [the parser rules](../METHOD.md). In recognized payloads the reader looks for data URLs in `image_url`, `audio_url` and direct strings in `images` arrays. It groups unescaped Base64 text by media family, length and ordered SHA-256 block digests. Subtypes within one family are ignored. Re-encoding or changing padding can break a match. No media is rendered or verified.

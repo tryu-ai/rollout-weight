@@ -44,6 +44,7 @@ const FileOverlap = (() => {
       bytes: 0,
       lines: 0,
       known: 0,
+      imageReferences: 0,
       invalid: 0,
       other: 0,
       blank: 0,
@@ -91,6 +92,7 @@ const FileOverlap = (() => {
         out.bytes += report.bytes;
         out.lines += report.lines;
         out.known += report.known;
+        out.imageReferences += report.imageReferences;
         out.invalid += report.groups.invalid.count;
         out.other += report.groups.other.count;
         out.blank += report.groups.empty.count;

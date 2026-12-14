@@ -4,6 +4,8 @@
 
 [直接使用](https://tryu-ai.github.io/rollout-weight/zh/) · [English](README.md) · [统计口径与复现](METHOD.md)
 
+**日志只记一次，几次请求带图？** [切换八组实际记录](https://tryu-ai.github.io/rollout-weight/turns/zh/)。把图附在第一、二、三轮，三份日志都只写一次，本机服务却分别收到 3、2、1 次带图请求。客户端为 0.159.2，使用固定回复，没有线上调用。[复现方法与限制](turns/README.zh.md)
+
 **有好几份日志？** [把它们放在一起查重](https://tryu-ai.github.io/rollout-weight/together/zh/)。试试第一组，三份各自都没有重复，合起来却有 36 次图片写入、24 份重复。[命令行、独立复算与限制](together/README.zh.md)
 
 [![两个一样大的合成会话，各有 52 次内嵌图片写入。一个重复了 43 次，另一个完全不重复。](cover-zh.png)](https://tryu-ai.github.io/rollout-weight/zh/)

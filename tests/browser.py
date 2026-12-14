@@ -180,6 +180,29 @@ def verify(page, z):
     page.click("#export")
     assert ("合成示例" if z else "SYNTHETIC") in page.locator("#report").text_content()
     page.keyboard.press("Escape")
+    references = json.dumps(
+        dict(
+            type="response_item",
+            payload=dict(
+                type="message",
+                content=[
+                    dict(type="input_image", file_id=TOKEN),
+                    dict(file_id=TOKEN, type="input_image"),
+                    dict(type="input_image", image_url="data:image/png;base64,QUJD"),
+                ],
+            ),
+        )
+    ).encode()
+    feed(page, references, ".jsonl")
+    assert page.evaluate("last.data.imageReferences===2 && last.data.images.count===1")
+    assert page.locator("#caution").is_visible()
+    assert "2" in page.locator("#caution").inner_text()
+    page.click("#export")
+    assert TOKEN not in page.locator("#report").text_content()
+    assert ("2 处图片文件引用" if z else "Image file references: 2") in page.locator(
+        "#report"
+    ).text_content()
+    page.keyboard.press("Escape")
     # No clipboard action until the person selects Copy. Replace the system
     # clipboard with a counter, without reading or writing the real one.
     page.evaluate(
@@ -312,6 +335,8 @@ if __name__ == "__main__":
                 assert off.evaluate(
                     "localStorage.length===0 && sessionStorage.length===0"
                 )
+                # Restore connectivity before the next loopback navigation.
+                off.context.set_offline(False)
                 off.close()
                 print(
                     "Passed",

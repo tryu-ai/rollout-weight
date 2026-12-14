@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f9f8f2">
+<title>一张图只写一次，几次请求带上它？ · Rollout Weight</title>
+<meta name="description" content="把同一张图移到不同轮次，对比本机实际接收的请求与保留的日志。8 组可复核实验，无线上模型或账单。">
+<link rel="canonical" href="https://tryu-ai.github.io/rollout-weight/turns/zh/">
+<link rel="alternate" hreflang="zh-Hans" href="https://tryu-ai.github.io/rollout-weight/turns/zh/">
+<link rel="alternate" hreflang="en" href="https://tryu-ai.github.io/rollout-weight/turns/">
+<link rel="icon" href="data:,">
+<meta property="og:type" content="website">
+<meta property="og:title" content="一张图只写一次，几次请求带上它？ · Rollout Weight">
+<meta property="og:description" content="把同一张图移到不同轮次，对比本机实际接收的请求与保留的日志。8 组可复核实验，无线上模型或账单。">
+<meta property="og:image" content="https://tryu-ai.github.io/rollout-weight/turns/cover-zh.png">
+<meta property="og:url" content="https://tryu-ai.github.io/rollout-weight/turns/zh/">
+<meta name="twitter:card" content="summary_large_image">
+<style>/* SPDX-License-Identifier: Apache-2.0 */
+:root {
+  --ink: #0e292c;
+  --green: #05594c;
+  --muted: #465f60;
+  --line: #cbd7cf;
+  --paper: #f8f7f1;
+  --light: #c3d9d4;
+  --a: #9ae3c4;
+  --b: #a8caff;
+  --c: #ffaf79;
+  --mono: Menlo, Consolas, monospace;
+  font:
+    16px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+p,
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+a,
+button,
+select {
+  color: var(--green);
+  font-weight: 650;
+  text-underline-offset: 4px;
+}
+button,
+select {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 640;
+  border: 0;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 3px solid #a03b13;
+  outline-offset: 4px;
+}
+.wrap {
+  width: min(1080px, 100% - clamp(32px, 9vw, 112px));
+  margin-inline: auto;
+}
+.strip,
+.brand,
+nav,
+.controls,
+.take {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.strip,
+.controls,
+.take {
+  justify-content: space-between;
+}
+header {
+  border-bottom: 1px solid var(--line);
+}
+header > .strip {
+  padding: 20px 0;
+  min-height: 76px;
+}
+.brand,
+nav a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.brand {
+  gap: 10px;
+  font-weight: 720;
+  font-size: 1.34rem;
+  letter-spacing: -0.046em;
+}
+nav {
+  gap: 24px;
+  font-size: 0.93rem;
+}
+nav a:hover,
+.brand:hover {
+  text-decoration: underline;
+}
+#lab {
+  padding-top: clamp(28px, 4vw, 52px);
+}
+.marker,
+.stamp,
+.index,
+.col {
+  font: 650 0.85rem/1.45 var(--mono);
+  letter-spacing: 0.04em;
+}
+.marker {
+  color: var(--green);
+}
+.marker i {
+  display: inline-block;
+  height: 10px;
+  width: 10px;
+  border-radius: 99px;
+  margin-right: 12px;
+  background: #066356;
+}
+h1 {
+  margin: 19px 0;
+  max-width: 1020px;
+  font-size: clamp(2.1rem, 4.58vw, 3.88rem);
+  line-height: 1.08;
+  letter-spacing: -0.048em;
+  text-wrap: balance;
+}
+html[lang="zh-Hans"] h1 {
+  letter-spacing: -0.04em;
+  font-size: clamp(1.88rem, 4.05vw, 3.38rem);
+  line-height: 1.28;
+}
+.lead {
+  color: var(--muted);
+  font-size: clamp(1.04rem, 1.55vw, 1.21rem);
+  line-height: 1.63;
+  max-width: 960px;
+}
+.controls {
+  margin: 27px 0 13px;
+  gap: 14px 25px;
+}
+.picks,
+.more {
+  font-size: 0.96rem;
+  gap: 5px;
+}
+.picks {
+  padding: 5px;
+  border-radius: 15px;
+  background: #edf2ed;
+  box-shadow: inset 0 0 0 1px #d7e2da;
+}
+.picks b {
+  padding: 0 12px;
+}
+.picks button {
+  background: transparent;
+  padding: 10px 20px;
+  border-radius: 11px;
+  color: #224a46;
+  min-height: 43px;
+}
+.picks button:hover {
+  background: #d8e5de;
+}
+.picks button[aria-pressed="true"] {
+  color: white;
+  background: var(--ink);
+}
+.more label {
+  margin-right: 7px;
+  color: var(--muted);
+}
+select {
+  background: #fffefa;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #aabfb7;
+  max-width: 100%;
+}
+.panel {
+  padding: clamp(22px, 3vw, 36px);
+  border-radius: 24px;
+  background: var(--ink);
+  display: grid;
+  grid-template-columns: 1fr 29%;
+  gap: clamp(22px, 3vw, 40px);
+  color: #fffefa;
+}
+h2 {
+  font-size: clamp(1.27rem, 2.45vw, 1.72rem);
+  line-height: 1.32;
+  letter-spacing: -0.023em;
+}
+.panel h2 {
+  font-size: 1.28rem;
+}
+.stamp {
+  border: 1px solid #5e807d;
+  color: var(--light);
+  font-size: 0.76rem;
+  padding: 4px 13px;
+  border-radius: 20px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 16% 1fr 1.25fr;
+  margin: 26px 0 18px;
+}
+.grid > span {
+  border-bottom: 1px solid #3e5d5d;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+}
+.grid .col {
+  color: var(--light);
+  min-height: 30px;
+  padding-bottom: 9px;
+  font-size: 0.87rem;
+  letter-spacing: 0;
+}
+.grid .index {
+  font-size: 1.23rem;
+  letter-spacing: 0;
+  color: #e1eee9;
+}
+.badges {
+  gap: 7px;
+}
+.badge {
+  border-radius: 8px;
+  width: 42px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  font: 700 1.25rem var(--mono);
+  color: #063e38;
+}
+.bA {
+  background: var(--a);
+}
+.bB {
+  background: var(--b);
+  color: #182f55;
+}
+.bC {
+  background: var(--c);
+  color: #502800;
+}
+.absent {
+  color: var(--light);
+  font-size: 0.95rem;
+  font-weight: 550;
+}
+.note {
+  font-size: 0.88rem;
+  color: var(--light);
+}
+.readout {
+  display: grid;
+  align-content: space-between;
+  gap: 12px;
+  border-left: 1px solid #446566;
+  padding-left: clamp(22px, 3vw, 39px);
+}
+.readout div {
+  border-top: 1px solid #446566;
+  padding-top: 15px;
+  display: grid;
+  gap: 5px;
+  align-items: baseline;
+}
+.readout div:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.readout span {
+  color: var(--light);
+  font-weight: 620;
+}
+.readout strong {
+  display: block;
+  font-size: clamp(3.1rem, 5vw, 4.26rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.readout div:nth-child(2) strong {
+  color: var(--a);
+}
+.readout b {
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+.take {
+  margin: 24px 0 40px;
+  gap: 24px;
+}
+#finding {
+  flex: 1 1 450px;
+}
+#finding h3 {
+  font-size: 1.38rem;
+  line-height: 1.4;
+  letter-spacing: -0.017em;
+}
+#finding p,
+.hint,
+.methods p,
+footer {
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.7;
+}
+#swap {
+  background: #076255;
+  color: white;
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 12px 20px;
+}
+#swap:hover {
+  background: #043f37;
+}
+.evidence {
+  border-top: 1px solid var(--line);
+  padding: 34px 0 12px;
+}
+.hint {
+  font-size: 0.94rem;
+  max-width: 920px;
+}
+table {
+  width: 100%;
+  margin: 20px 0 10px;
+  border-spacing: 0;
+  table-layout: fixed;
+  text-align: right;
+  font-size: 1rem;
+}
+td,
+th {
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+tbody th {
+  font-weight: 600;
+}
+thead th {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+tr th:first-child {
+  text-align: left;
+  width: 32%;
+}
+tr td:last-child {
+  font-weight: 720;
+}
+.current {
+  background: #def1e7;
+}
+.current th {
+  box-shadow: inset 4px 0 0 #08745a;
+}
+.methods {
+  margin: 25px 0 36px;
+  max-width: 920px;
+}
+.methods p {
+  margin-top: 13px;
+}
+a:hover {
+  color: #023e33;
+}
+details {
+  margin-top: 24px;
+}
+summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 680;
+}
+code {
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+footer.wrap {
+  border-top: 1px solid var(--line);
+  padding: 25px 0 36px;
+  font-size: 0.9rem;
+}
+@media (max-width: 820px) {
+  header > .strip {
+    gap: 13px;
+  }
+  nav {
+    gap: 16px;
+  }
+  .controls {
+    gap: 12px;
+  }
+  .panel {
+    grid-template-columns: 1fr;
+  }
+  .readout {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 20px 0 0;
+    border-left: none;
+    border-top: 1px solid #446566;
+    gap: 0;
+  }
+  .readout div,
+  .readout div:first-child {
+    padding: 0 12px;
+    border-top: none;
+    border-left: 1px solid #446566;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .readout div:first-child {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .readout div:last-child {
+    padding-right: 0;
+  }
+  .readout strong,
+  .readout b {
+    font-size: clamp(1.74rem, 6vw, 2.6rem);
+    line-height: 1;
+  }
+  .grid .col {
+    font-size: 0.86rem;
+  }
+  .grid > span {
+    min-height: 54px;
+  }
+  .grid {
+    margin: 20px 0 14px;
+  }
+  .readout span {
+    font-size: 0.92rem;
+  }
+  .take {
+    gap: 14px;
+  }
+  th,
+  td {
+    padding: 11px 7px;
+  }
+  .picks button {
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 550px) {
+  header > .strip {
+    padding: 14px 0 12px;
+    gap: 11px;
+  }
+  .brand {
+    font-size: 1.2rem;
+  }
+  .brand svg {
+    width: 28px;
+    height: 28px;
+  }
+  nav {
+    width: 100%;
+    justify-content: space-between;
+    font-size: 0.87rem;
+    gap: 8px;
+  }
+  h1 {
+    margin: 14px 0;
+    font-size: clamp(1.85rem, 7.7vw, 2.39rem);
+  }
+  html[lang="zh-Hans"] h1 {
+    font-size: clamp(1.88rem, 7.6vw, 2.38rem);
+  }
+  .marker {
+    font-size: 0.75rem;
+  }
+  .lead {
+    font-size: 1rem;
+  }
+  .controls {
+    margin-top: 19px;
+  }
+  .picks,
+  .more {
+    width: 100%;
+    font-size: 0.92rem;
+  }
+  .picks {
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .picks b {
+    display: none;
+  }
+  .picks button {
+    padding: 8px 4px;
+    flex: 1 1 auto;
+  }
+  .more label {
+    margin-right: 0;
+  }
+  .more select {
+    padding: 7px 6px;
+    min-height: 41px;
+    font-size: 1rem;
+  }
+  .panel {
+    border-radius: 18px;
+    padding: 20px 17px;
+    gap: 18px;
+  }
+  .panel h2 {
+    font-size: 1.09rem;
+  }
+  .trace > .strip {
+    gap: 7px;
+  }
+  .stamp {
+    font-size: 0.66rem;
+    padding: 3px 8px;
+  }
+  .grid {
+    grid-template-columns: 18% 32% 1fr;
+    margin: 17px 0 13px;
+  }
+  .grid .col {
+    font-size: 0.77rem;
+  }
+  .grid > span {
+    min-height: 47px;
+  }
+  .grid .index {
+    font-size: 1.07rem;
+  }
+  .badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    font-size: 1.06rem;
+  }
+  .badges {
+    gap: 4px;
+  }
+  .note {
+    font-size: 0.805rem;
+  }
+  .readout {
+    padding-top: 15px;
+  }
+  .readout span {
+    font-size: 0.8rem;
+  }
+  .readout div,
+  .readout div:first-child {
+    padding: 0 8px;
+  }
+  .readout div:first-child {
+    padding-left: 0;
+  }
+  .readout strong,
+  .readout b {
+    font-size: 1.7rem;
+  }
+  .take {
+    margin: 19px 0 24px;
+  }
+  .take #swap {
+    width: 100%;
+  }
+  #finding h3 {
+    font-size: 1.24rem;
+  }
+  .heading {
+    gap: 7px;
+  }
+  table {
+    font-size: 0.94rem;
+  }
+  .hint,
+  .methods p {
+    font-size: 0.91rem;
+  }
+  th,
+  td {
+    padding: 9px 3px;
+  }
+  th:first-child {
+    padding: 9px 5px;
+  }
+  thead th {
+    font-size: 0.76rem;
+    line-height: 1.28;
+  }
+  tbody th {
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+  tr th:first-child {
+    width: 32%;
+  }
+  tbody th a {
+    text-underline-offset: 2px;
+  }
+  footer.wrap {
+    font-size: 0.84rem;
+  }
+}
+@media (max-width: 367px) {
+  .stamp {
+    display: none;
+  }
+  .panel {
+    padding: 16px 13px;
+  }
+  .grid .col {
+    font-size: 0.71rem;
+  }
+  .readout span {
+    font-size: 0.745rem;
+  }
+  .readout strong,
+  .readout b {
+    font-size: 1.47rem;
+  }
+  .more label {
+    font-size: 0.82rem;
+  }
+  .more select {
+    font-size: 0.9rem;
+  }
+  table {
+    font-size: 0.86rem;
+  }
+  .brand {
+    font-size: 1.1rem;
+  }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap strip">
+<a class="brand" href="https://tryu-ai.github.io/rollout-weight/zh/" rel="noreferrer"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36"><path d="M3 27l15 7 15-7M3 19l15 7 15-7" stroke="#288767" stroke-width="3" fill="none"/><path fill="#ff7840" d="M1 10 18 2l17 8-17 8Z"/></svg>Rollout Weight</a>
+<nav aria-label="页面导航"><a id="offline" download="image-turns-zh-Hans.html" href="index.html">保存离线版 ↓</a><a id="other" lang="en" href="../">English</a><a href="https://github.com/tryu-ai/rollout-weight/tree/main/turns" rel="noreferrer">GitHub ↗</a></nav>
+</div></header>
+<main class="wrap">
+<section id="lab" aria-labelledby="title">
+<p class="marker"><i></i>CODEX CLI 0.159.2　/　本机对照实验</p>
+<h1 id="title">日志里只记了一次，几次请求带上这张图？</h1>
+<p class="lead">选一轮附上图片，看后面的请求还会不会带上它。真实客户端向本机测试服务发送请求，未调用线上模型。</p>
+<noscript><p>在本机实验中，第一、二、三轮附图分别导致 3、2、1 次请求带图。启用 JavaScript 查看八组明细。</p></noscript>
+<div class="controls">
+<div class="strip picks" role="group" aria-label="只附一张图">
+<b>附图时机</b>
+<button data-id="first" aria-pressed="true">第一轮</button>
+<button data-id="middle" aria-pressed="false">第二轮</button>
+<button data-id="last" aria-pressed="false">第三轮</button></div>
+<div class="strip more">
+<label for="extra">更多对照</label>
+<select id="extra">
+<option value="">单次附图</option>
+<option value="repeat">每轮都发 A</option>
+<option value="distinct">每轮换图</option>
+<option value="fresh">每次新开会话发 A</option>
+<option value="mix">分开发 A、B、AB</option>
+<option value="empty">都不发图</option>
+</select>
+</div>
+</div>
+<div class="panel" aria-live="polite" aria-atomic="true">
+<div class="trace">
+<div class="strip">
+<h2 id="scenario">同一会话，三轮</h2>
+<span class="stamp">本机实测</span>
+</div>
+<div class="grid" id="grid"></div>
+<p class="note">A、B、C 代表不同 PNG。每格按出现顺序排列，“无”表示没有图片。</p>
+</div>
+<div class="readout">
+<div><span>日志中的图片字段</span><strong id="logs"></strong></div>
+<div><span>请求中的图片字段</span><strong id="wire"></strong></div>
+<div><span>含图请求数</span><b id="hits"></b></div>
+</div>
+</div>
+<div class="take"><div id="finding" role="status"></div><button id="swap">切换对照 →</button></div>
+</section>
+<section class="evidence">
+<div class="strip heading"><h2>八组原始计数</h2>
+<a id="json" download="image-turns.json" href="data:application/json;base64,ewogICJjbGllbnQiOiAiY29kZXgtY2xpIDAuMTU5LjIiLAogICJlbmRwb2ludCI6ICJsb29wYmFjayBIVFRQIGZpeHR1cmUiLAogICJwbmdTSEEyNTYiOiB7CiAgICAiQSI6ICJhODdhODA5ZjU3ZGRhMzA0YjI4YjlkN2ZmNjYyZWQ0YzkzOGI4NDgwYWFmODUwY2M2OTM1OWFiNjFlYThhYjNmIiwKICAgICJCIjogIjUyMWZhNTk4OTU0YTRiNzlkZDVhMmI3MDA2NjRlNTc1MGIzNDkzNmUzZmUwNjQ3ZjE1NzJkMWI2NjVhMmYzODIiLAogICAgIkMiOiAiOTNkZWNlN2UyOTIxNDQzMzlhNGI1MmE2NmUwMWFkMjcyMDU2MjRjOGVmMjhkZDAxNzRmODk2NTFhMmQ4MTUwNCIKICB9LAogICJjYXNlcyI6IFsKICAgIHsKICAgICAgIm5hbWUiOiAiZmlyc3QiLAogICAgICAicmVzdW1lZCI6IHRydWUsCiAgICAgICJhdHRhY2hlZCI6IFsKICAgICAgICAiQSIsCiAgICAgICAgIiIsCiAgICAgICAgIiIKICAgICAgXSwKICAgICAgImxvZ3MiOiBbCiAgICAgICAgIkEiCiAgICAgIF0sCiAgICAgICJyZXF1ZXN0cyI6IFsKICAgICAgICAiQSIsCiAgICAgICAgIkEiLAogICAgICAgICJBIgogICAgICBdCiAgICB9LAogICAgewogICAgICAibmFtZSI6ICJtaWRkbGUiLAogICAgICAicmVzdW1lZCI6IHRydWUsCiAgICAgICJhdHRhY2hlZCI6IFsKICAgICAgICAiIiwKICAgICAgICAiQSIsCiAgICAgICAgIiIKICAgICAgXSwKICAgICAgImxvZ3MiOiBbCiAgICAgICAgIkEiCiAgICAgIF0sCiAgICAgICJyZXF1ZXN0cyI6IFsKICAgICAgICAiIiwKICAgICAgICAiQSIsCiAgICAgICAgIkEiCiAgICAgIF0KICAgIH0sCiAgICB7CiAgICAgICJuYW1lIjogImxhc3QiLAogICAgICAicmVzdW1lZCI6IHRydWUsCiAgICAgICJhdHRhY2hlZCI6IFsKICAgICAgICAiIiwKICAgICAgICAiIiwKICAgICAgICAiQSIKICAgICAgXSwKICAgICAgImxvZ3MiOiBbCiAgICAgICAgIkEiCiAgICAgIF0sCiAgICAgICJyZXF1ZXN0cyI6IFsKICAgICAgICAiIiwKICAgICAgICAiIiwKICAgICAgICAiQSIKICAgICAgXQogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAicmVwZWF0IiwKICAgICAgInJlc3VtZWQiOiB0cnVlLAogICAgICAiYXR0YWNoZWQiOiBbCiAgICAgICAgIkEiLAogICAgICAgICJBIiwKICAgICAgICAiQSIKICAgICAgXSwKICAgICAgImxvZ3MiOiBbCiAgICAgICAgIkFBQSIKICAgICAgXSwKICAgICAgInJlcXVlc3RzIjogWwogICAgICAgICJBIiwKICAgICAgICAiQUEiLAogICAgICAgICJBQUEiCiAgICAgIF0KICAgIH0sCiAgICB7CiAgICAgICJuYW1lIjogImRpc3RpbmN0IiwKICAgICAgInJlc3VtZWQiOiB0cnVlLAogICAgICAiYXR0YWNoZWQiOiBbCiAgICAgICAgIkEiLAogICAgICAgICJCIiwKICAgICAgICAiQyIKICAgICAgXSwKICAgICAgImxvZ3MiOiBbCiAgICAgICAgIkFCQyIKICAgICAgXSwKICAgICAgInJlcXVlc3RzIjogWwogICAgICAgICJBIiwKICAgICAgICAiQUIiLAogICAgICAgICJBQkMiCiAgICAgIF0KICAgIH0sCiAgICB7CiAgICAgICJuYW1lIjogImZyZXNoIiwKICAgICAgInJlc3VtZWQiOiBmYWxzZSwKICAgICAgImF0dGFjaGVkIjogWwogICAgICAgICJBIiwKICAgICAgICAiQSIsCiAgICAgICAgIkEiCiAgICAgIF0sCiAgICAgICJsb2dzIjogWwogICAgICAgICJBIiwKICAgICAgICAiQSIsCiAgICAgICAgIkEiCiAgICAgIF0sCiAgICAgICJyZXF1ZXN0cyI6IFsKICAgICAgICAiQSIsCiAgICAgICAgIkEiLAogICAgICAgICJBIgogICAgICBdCiAgICB9LAogICAgewogICAgICAibmFtZSI6ICJtaXgiLAogICAgICAicmVzdW1lZCI6IGZhbHNlLAogICAgICAiYXR0YWNoZWQiOiBbCiAgICAgICAgIkEiLAogICAgICAgICJCIiwKICAgICAgICAiQUIiCiAgICAgIF0sCiAgICAgICJsb2dzIjogWwogICAgICAgICJBIiwKICAgICAgICAiQiIsCiAgICAgICAgIkFCIgogICAgICBdLAogICAgICAicmVxdWVzdHMiOiBbCiAgICAgICAgIkEiLAogICAgICAgICJCIiwKICAgICAgICAiQUIiCiAgICAgIF0KICAgIH0sCiAgICB7CiAgICAgICJuYW1lIjogImVtcHR5IiwKICAgICAgInJlc3VtZWQiOiB0cnVlLAogICAgICAiYXR0YWNoZWQiOiBbCiAgICAgICAgIiIsCiAgICAgICAgIiIsCiAgICAgICAgIiIKICAgICAgXSwKICAgICAgImxvZ3MiOiBbCiAgICAgICAgIiIKICAgICAgXSwKICAgICAgInJlcXVlc3RzIjogWwogICAgICAgICIiLAogICAgICAgICIiLAogICAgICAgICIiCiAgICAgIF0KICAgIH0KICBdCn0K">下载汇总 JSON ↓</a></div>
+<p class="hint">点组名回到上方。“同一会话”在首轮后恢复两次。“分开”表示每轮新开。日志栏显示所有文件的图片字段合计。</p>
+<table>
+<thead><tr><th scope="col">试验组</th><th scope="col">日志</th><th scope="col">请求 1</th><th scope="col">请求 2</th><th scope="col">请求 3</th><th scope="col">请求合计</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<p class="hint">各列统计图片字段出现次数。最后一列只加总三次请求。</p>
+</section>
+<section class="methods">
+<h2>能推断到哪一步？</h2>
+<p>这次配置下，恢复会话可以让后续请求继续带上早先的图片。只有本机日志，无法还原线上模型到底收到了什么。同一次请求可能带多张图。这里的次数和字节都不能换算成费用。</p>
+<details open><summary>怎么测的</summary>
+<p>每组都在新的临时目录中运行。图片取自三张自制的 12 × 12 PNG，回复使用固定文字。客户端把图片发往本机 HTTP 测试端。我们分别读取客户端写出的 JSONL 与测试端实际接收的请求正文，按完整图片编码识别 A、B、C。</p>
+<p>页面只回放保存的汇总。本实验是三轮短对话，结果只覆盖这个版本与请求方式。线上服务、不同版本、长对话压缩、文件引用、缓存和其他传输方式都可能改变结果。没有读取真实用户日志，未测线上服务行为、费用或模型理解能力。</p>
+<p>下载文件的 SHA-256　<code>4e356be1114b6ebb6d347edf39f9186ab85837f16bf7b9b5865f9484e4aace34</code></p>
+<p><a href="https://github.com/tryu-ai/rollout-weight/tree/main/turns" rel="noreferrer">数据、复核程序与限制 ↗</a></p>
+</details>
+</section>
+</main>
+<footer class="wrap strip"><span>独立开源实验，无厂商隶属关系</span><div><a href="https://tryu-ai.github.io/rollout-weight/zh/" rel="noreferrer">查一份日志 ↗</a>　<a href="https://tryu-ai.github.io/rollout-weight/together/zh/" rel="noreferrer">多份查重 ↗</a></div></footer>
+<script id="license" type="text/plain">
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+</script>
+<script id="data" type="application/json">{"client":"codex-cli 0.159.2","endpoint":"loopback HTTP fixture","pngSHA256":{"A":"a87a809f57dda304b28b9d7ff662ed4c938b8480aaf850cc69359ab61ea8ab3f","B":"521fa598954a4b79dd5a2b700664e5750b34936e3fe0647f1572d1b665a2f382","C":"93dece7e292144339a4b52a66e01ad27205624c8ef28dd0174f89651a2d81504"},"cases":[{"name":"first","resumed":true,"attached":["A","",""],"logs":["A"],"requests":["A","A","A"]},{"name":"middle","resumed":true,"attached":["","A",""],"logs":["A"],"requests":["","A","A"]},{"name":"last","resumed":true,"attached":["","","A"],"logs":["A"],"requests":["","","A"]},{"name":"repeat","resumed":true,"attached":["A","A","A"],"logs":["AAA"],"requests":["A","AA","AAA"]},{"name":"distinct","resumed":true,"attached":["A","B","C"],"logs":["ABC"],"requests":["A","AB","ABC"]},{"name":"fresh","resumed":false,"attached":["A","A","A"],"logs":["A","A","A"],"requests":["A","A","A"]},{"name":"mix","resumed":false,"attached":["A","B","AB"],"logs":["A","B","AB"],"requests":["A","B","AB"]},{"name":"empty","resumed":true,"attached":["","",""],"logs":[""],"requests":["","",""]}]}</script>
+<script>// SPDX-License-Identifier: Apache-2.0
+"use strict";
+const $ = (id) => document.getElementById(id),
+  zh = document.documentElement.lang.startsWith("zh");
+const t = (a, b) => (zh ? a : b),
+  rows = JSON.parse($("data").textContent).cases,
+  data = new Map(rows.map((r) => [r.name, r]));
+const labels = {
+  first: t("首轮附 A", "A on turn 1"),
+  middle: t("次轮附 A", "A on turn 2"),
+  last: t("末轮附 A", "A on turn 3"),
+  repeat: t("同一会话 · 都发 A", "Resume · A every time"),
+  distinct: t("同一会话 · 每轮换图", "Resume · change image"),
+  fresh: t("分开 · 都发 A", "Fresh · A every time"),
+  mix: t("分开 · A、B、AB", "Fresh · A, B, AB"),
+  empty: t("同一会话 · 无图", "Resume · no images"),
+};
+const early = t("只附一次，后两轮也带上了它。", "Attach once. Both later requests also carried it.");
+const notes = {
+  first: [
+    early,
+    t(
+      "末轮才附图，日志同样写一次，只有末轮请求带图。",
+      "Attach on turn 3 instead. The log still has one image, but only the last request carries it.",
+    ),
+  ],
+  middle: [
+    t("第 2 轮附图，第 3 轮又带了一次。", "Attach on turn 2. The image appears again on turn 3."),
+    t(
+      "三种附图时机的日志都只写一次，请求里的次数是 3、2、1。",
+      "All three timings have one stored image field. The requests contain 3, 2 or 1 appearances.",
+    ),
+  ],
+  last: [
+    t(
+      "同样只写一次，只有最后一次请求带图。",
+      "One image in the log. Only the final request carried it.",
+    ),
+    t(
+      "把附图时机换回首轮，同一张图就会在三轮请求里各出现一次。",
+      "Compare turn 1. In that trial the same image appeared in all three requests.",
+    ),
+  ],
+  repeat: [
+    t("请求里出现 6 次，都是同一张图。", "Six fields in the requests. One distinct image."),
+    t(
+      "对照每轮换图，字段数一样，图片种类完全不同。",
+      "The changing-image trial has the same field count with three different images.",
+    ),
+  ],
+  distinct: [
+    t(
+      "请求里同样出现 6 次，实际有 3 种图。",
+      "Six fields again, this time with three distinct images.",
+    ),
+    t("第一张出现三次，第二张两次，最后一张一次。", "A appeared three times, B twice and C once."),
+  ],
+  fresh: [
+    t("新开三次会话，每次请求都只带一张图。", "Three fresh sessions, one image per request."),
+    t(
+      "三份日志各存一次 A。换成在同一会话里发三轮，请求中的字段数从 3 变成 6。",
+      "Each log contains A once. In one thread the same three attachments produced six request fields.",
+    ),
+  ],
+  mix: [
+    t("分开查三份日志，都没有重复。", "No repeats inside any of the three logs."),
+    t(
+      "把三份放在一起，4 次图片写入只对应 A、B 两种编码。",
+      "Together, four image writes reduce to two distinct encodings, A and B.",
+    ),
+  ],
+  empty: [
+    t("三次请求都没有图片。", "All three requests had no images."),
+    t(
+      "空白对照保留相同的文字交互流程，核对接收端没有自行添图。",
+      "This control used the same text interaction without attachments.",
+    ),
+  ],
+};
+const peer = {
+  first: "last",
+  last: "first",
+  middle: "first",
+  repeat: "distinct",
+  distinct: "repeat",
+  fresh: "repeat",
+  mix: "first",
+  empty: "first",
+};
+const sum = (arr) => arr.reduce((n, x) => n + x.length, 0);
+function make(tag, txt, cls) {
+  const e = document.createElement(tag);
+  if (txt !== undefined) e.textContent = txt;
+  if (cls) e.className = cls;
+  return e;
+}
+function badges(seq) {
+  const e = make("span", undefined, "badges");
+  if (!seq) e.append(make("span", t("无", "–"), "absent"));
+  else for (const key of seq) e.append(make("span", key, "badge b" + key));
+  return e;
+}
+const buttons = [...document.querySelectorAll("[data-id]")];
+const opts = [...$("extra").options].map((s) => s.value);
+for (const row of rows) {
+  const tr = make("tr"),
+    h = make("th"),
+    link = make("a", labels[row.name]);
+  tr.id = "row-" + row.name;
+  h.scope = "row";
+  link.href = "#" + row.name;
+  link.onclick = (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    select(row.name);
+    $("title").focus({ preventScroll: true });
+    $("lab").scrollIntoView();
+  };
+  h.append(link);
+  tr.append(h);
+  for (const n of [sum(row.logs), ...row.requests.map((x) => x.length), sum(row.requests)])
+    tr.append(make("td", String(n)));
+  $("rows").append(tr);
+}
+$("title").tabIndex = -1;
+const mainTitle = $("title").textContent;
+let active = "first";
+function render(key) {
+  const r = data.get(key) || data.get("first");
+  key = r.name;
+  active = key;
+  $("title").textContent = opts.includes(key)
+    ? t(
+        "三轮对话，日志和请求各记了几次图？",
+        "Three turns. How many image fields did each side record?",
+      )
+    : mainTitle;
+  $("scenario").textContent = r.resumed
+    ? t("同一会话，三轮", "One thread, three turns")
+    : t("三次独立会话", "Three separate threads");
+  for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.id === key));
+  $("extra").value = opts.includes(key) ? key : "";
+  const grid = $("grid");
+  grid.replaceChildren();
+  for (const title of [t("轮次", "Turn"), t("这轮新附", "Attached"), t("请求中出现", "In request")])
+    grid.append(make("span", title, "col"));
+  r.attached.forEach((s, i) => {
+    grid.append(
+      make("span", String(i + 1).padStart(2, "0"), "index"),
+      badges(s),
+      badges(r.requests[i]),
+    );
+  });
+  $("logs").textContent = sum(r.logs);
+  $("wire").textContent = sum(r.requests);
+  $("hits").textContent = r.requests.filter((s) => s).length + " / 3";
+  $("finding").replaceChildren(make("h3", notes[key][0]), make("p", notes[key][1]));
+  $("swap").textContent = t("对照", "Try") + " · " + labels[peer[key]] + " →";
+  for (const v of rows) {
+    const tr = $("row-" + v.name);
+    tr.classList.toggle("current", v.name === key);
+    if (v.name === key) tr.querySelector("a").setAttribute("aria-current", "true");
+    else tr.querySelector("a").removeAttribute("aria-current");
+  }
+}
+function select(key) {
+  if (!key) key = "first";
+  render(key);
+  try {
+    history.replaceState(null, "", "#" + active);
+  } catch {}
+}
+for (const b of buttons) b.onclick = () => select(b.dataset.id);
+$("extra").onchange = () => select($("extra").value);
+$("swap").onclick = () => select(peer[active]);
+if (location.protocol === "file:") {
+  $("offline").hidden = true;
+  $("other").href = document.querySelector('link[hreflang="' + $("other").lang + '"]').href;
+  $("other").append(" ↗");
+}
+$("other").addEventListener("click", () => {
+  $("other").hash = active;
+});
+window.addEventListener("hashchange", () => render(location.hash.slice(1)));
+render(location.hash.slice(1));
+</script>
+</body>
+</html>

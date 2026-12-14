@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="@@lang@@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f9f8f2">
+<title>@@title@@</title>
+<meta name="description" content="@@description@@">
+<link rel="canonical" href="@@canonical@@">
+<link rel="alternate" hreflang="zh-Hans" href="@@home@@zh/">
+<link rel="alternate" hreflang="en" href="@@home@@">
+<link rel="icon" href="data:,">
+<meta property="og:type" content="website">
+<meta property="og:title" content="@@title@@">
+<meta property="og:description" content="@@description@@">
+<meta property="og:image" content="@@cover@@">
+<meta property="og:url" content="@@canonical@@">
+<meta name="twitter:card" content="summary_large_image">
+<style>@@css@@</style>
+</head>
+<body>
+<header><div class="wrap strip">
+<a class="brand" href="@@single@@" rel="noreferrer"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36"><path d="M3 27l15 7 15-7M3 19l15 7 15-7" stroke="#288767" stroke-width="3" fill="none"/><path fill="#ff7840" d="M1 10 18 2l17 8-17 8Z"/></svg>Rollout Weight</a>
+<nav aria-label="[[页面导航|Navigation]]"><a id="offline" download="image-turns-@@lang@@.html" href="index.html">[[保存离线版|Save offline]] ↓</a><a id="other" lang="@@otherlang@@" href="@@langurl@@">[[English|中文]]</a><a href="@@repo@@" rel="noreferrer">GitHub ↗</a></nav>
+</div></header>
+<main class="wrap">
+<section id="lab" aria-labelledby="title">
+<p class="marker"><i></i>CODEX CLI 0.159.2　/　[[本机对照实验|LOCAL TEST]]</p>
+<h1 id="title">[[日志里只记了一次，几次请求带上这张图？|One image in the log. How many requests carried it?]]</h1>
+<p class="lead">[[选一轮附上图片，看后面的请求还会不会带上它。真实客户端向本机测试服务发送请求，未调用线上模型。|Choose when to attach a picture. A real CLI sent these requests to a local test server with fixed replies. No live model.]]</p>
+<noscript><p>[[在本机实验中，第一、二、三轮附图分别导致 3、2、1 次请求带图。启用 JavaScript 查看八组明细。|In this local test an image attached on turn 1, 2 or 3 appeared in 3, 2 or 1 requests. Enable JavaScript to inspect all eight trials.]]</p></noscript>
+<div class="controls">
+<div class="strip picks" role="group" aria-label="[[只附一张图|Attach one image]]">
+<b>[[附图时机|Attach on]]</b>
+<button data-id="first" aria-pressed="true">[[第一轮|Turn 1]]</button>
+<button data-id="middle" aria-pressed="false">[[第二轮|Turn 2]]</button>
+<button data-id="last" aria-pressed="false">[[第三轮|Turn 3]]</button></div>
+<div class="strip more">
+<label for="extra">[[更多对照|More trials]]</label>
+<select id="extra">
+<option value="">[[单次附图|One attachment]]</option>
+<option value="repeat">[[每轮都发 A|A every turn]]</option>
+<option value="distinct">[[每轮换图|A, then B, then C]]</option>
+<option value="fresh">[[每次新开会话发 A|A in fresh chats]]</option>
+<option value="mix">[[分开发 A、B、AB|A, B, AB in fresh chats]]</option>
+<option value="empty">[[都不发图|No images]]</option>
+</select>
+</div>
+</div>
+<div class="panel" aria-live="polite" aria-atomic="true">
+<div class="trace">
+<div class="strip">
+<h2 id="scenario">[[同一会话，三轮|One thread, three turns]]</h2>
+<span class="stamp">[[本机实测|LOCAL HTTP]]</span>
+</div>
+<div class="grid" id="grid"></div>
+<p class="note">[[A、B、C 代表不同 PNG。每格按出现顺序排列，“无”表示没有图片。|A, B and C are distinct PNGs in order of appearance. A dash means no image.]]</p>
+</div>
+<div class="readout">
+<div><span>[[日志中的图片字段|Image fields in logs]]</span><strong id="logs"></strong></div>
+<div><span>[[请求中的图片字段|Image fields in requests]]</span><strong id="wire"></strong></div>
+<div><span>[[含图请求数|Requests with images]]</span><b id="hits"></b></div>
+</div>
+</div>
+<div class="take"><div id="finding" role="status"></div><button id="swap">[[切换对照|Compare]] →</button></div>
+</section>
+<section class="evidence">
+<div class="strip heading"><h2>[[八组原始计数|All eight trials]]</h2>
+<a id="json" download="image-turns.json" href="data:application/json;base64,@@file@@">[[下载汇总 JSON|Download results]] ↓</a></div>
+<p class="hint">[[点组名回到上方。“同一会话”在首轮后恢复两次。“分开”表示每轮新开。日志栏显示所有文件的图片字段合计。|Choose a trial to replay it. Resumed runs reopen the same session twice. Fresh runs create a new session each time. Log totals include all files.]]</p>
+<table>
+<thead><tr><th scope="col">[[试验组|Trial]]</th><th scope="col">[[日志|Logs]]</th><th scope="col">[[请求 1|Req 1]]</th><th scope="col">[[请求 2|Req 2]]</th><th scope="col">[[请求 3|Req 3]]</th><th scope="col">[[请求合计|Sum]]</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<p class="hint">[[各列统计图片字段出现次数。最后一列只加总三次请求。|Each value counts image fields. The last column adds only the three requests.]]</p>
+</section>
+<section class="methods">
+<h2>[[能推断到哪一步？|What can we conclude?]]</h2>
+<p>[[这次配置下，恢复会话可以让后续请求继续带上早先的图片。只有本机日志，无法还原线上模型到底收到了什么。同一次请求可能带多张图。这里的次数和字节都不能换算成费用。|With this configuration, a resumed session could include earlier images in later requests. A saved rollout alone cannot tell us what an online model received. A request may carry several images. Counts and bytes do not reveal charges.]]</p>
+<details open><summary>[[怎么测的|How we measured]]</summary>
+<p>[[每组都在新的临时目录中运行。图片取自三张自制的 12 × 12 PNG，回复使用固定文字。客户端把图片发往本机 HTTP 测试端。我们分别读取客户端写出的 JSONL 与测试端实际接收的请求正文，按完整图片编码识别 A、B、C。|Each trial uses a fresh temporary directory, up to three generated 12 × 12 PNGs and fixed text replies. We inspected JSONL files from the client and request bodies received by a local HTTP fixture independently. A, B and C match the complete encoded strings.]]</p>
+<p>[[页面只回放保存的汇总。本实验是三轮短对话，结果只覆盖这个版本与请求方式。线上服务、不同版本、长对话压缩、文件引用、缓存和其他传输方式都可能改变结果。没有读取真实用户日志，未测线上服务行为、费用或模型理解能力。|This page replays the recorded projection. The trials cover short, three-turn sessions on one client version and transport. Online services, other versions, compaction, file references, caching or different transports may behave differently. No user logs were examined. The test measured neither billing nor model behavior.]]</p>
+<p>[[下载文件的 SHA-256|SHA-256 of the download]]　<code>@@sha@@</code></p>
+<p><a href="@@repo@@" rel="noreferrer">[[数据、复核程序与限制|Data, verifier and limits]] ↗</a></p>
+</details>
+</section>
+</main>
+<footer class="wrap strip"><span>[[独立开源实验，无厂商隶属关系|Independent open source experiment. No vendor affiliation.]]</span><div><a href="@@single@@" rel="noreferrer">[[查一份日志|Inspect a log]] ↗</a>　<a href="@@many@@" rel="noreferrer">[[多份查重|Compare files]] ↗</a></div></footer>
+<script id="license" type="text/plain">@@license@@</script>
+<script id="data" type="application/json">@@projection@@</script>
+<script>@@script@@</script>
+</body>
+</html>

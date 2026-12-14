@@ -174,6 +174,7 @@ function showDemo(key) {
         r.stored !== 3 * 9925 ||
         m.bytes !== 36 * 684 ||
         r.invalid ||
+        r.imageReferences ||
         r.unclassified
       )
         return failed(warnings.count);
@@ -273,7 +274,14 @@ function paint(r) {
     ? t("重合范围不另加到下面三项。", "Do not add that overlap to the three parts below.")
     : t("无法由此排除文件引用和其他媒体。", "This cannot rule out references or other media.");
   set("scope", recap + " " + note);
-  const warning = !!(r.noMatches || r.other || r.invalid || r.excluded || r.unclassified);
+  const warning = !!(
+    r.imageReferences ||
+    r.noMatches ||
+    r.other ||
+    r.invalid ||
+    r.excluded ||
+    r.unclassified
+  );
   const details = el("div", undefined, warning ? "attention" : "");
   const caption = t(
     "共 " +
@@ -318,7 +326,22 @@ function paint(r) {
     el("b", warning ? t("先检查覆盖范围", "Check coverage first") : t("统计范围", "Coverage")),
     el("p", caption + " " + gaps),
   );
-  if (warning)
+  if (r.imageReferences)
+    details.append(
+      el(
+        "p",
+        t(
+          "另有 " +
+            num(r.imageReferences) +
+            " 处图片文件引用。只统计了引用次数，未获取或比较这些图片。",
+          "Image file references: " +
+            num(r.imageReferences) +
+            ". Only occurrences were counted. No files were fetched or compared by ID.",
+        ),
+        "refs",
+      ),
+    );
+  if (warning && (r.noMatches || r.unclassified || r.invalid || r.other || r.excluded))
     details.append(
       el(
         "p",

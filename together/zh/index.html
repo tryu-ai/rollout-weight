@@ -813,6 +813,13 @@ h1,
 .lead {
   text-wrap: pretty;
 }
+#turns {
+  display: inline-block;
+  padding: 10px 0;
+  min-height: 44px;
+  line-height: 1.7;
+  text-underline-offset: 3px;
+}
 </style>
 </head>
 <body>
@@ -893,12 +900,14 @@ h1,
 <p>这 200 次的内容都能在另一份文件里找到。200 是重合范围，不能再加到 198 和 1 上。匹配的字符数也无法说明能删多少、发给模型多少或计费多少。</p>
 <details><summary>比的是什么？</summary>
 <p>只看已识别记录的 payload 中，image_url、audio_url 和 images 数组的直接字符串元素。比较符合格式的 Base64 文本，按图片和音频分开。转义先还原，同类不同 MIME 子类型不作区分。不同压缩、转码和填充可能改变结果。不会加载媒体或文件引用。</p>
+<p>另列图片文件引用次数。同一对象中 type 为 input_image 并含非空 file_id 字符串时算一次。不会打开引用、比较编号或将其计入内嵌媒体。</p>
 <p>未匹配的候选字符串可能是引用、其他文本或不支持的格式。无法据此认定文件里没有图片或声音。未知记录与坏行的媒体不进入统计。此工具不推断父子会话关系。</p>
 </details>
 <details><summary>大文件、限制与隐私</summary>
 <p>单份文件及其解压后内容各不超过 64 GiB，整组各不超过 512 GiB。每份最多匹配一百万次，单行五万次。整组最多二十万种不同编码和 50,331,648 个指纹键字符。Zstd 窗口至多 32 MiB。大文件可能很慢，优先选小组试跑。</p>
 <p>浏览器不能可靠识别硬链接、同一文件的副本或遗漏的日志。请自行检查选择范围。工作线程会暂存指纹，结束或取消时终止。网页不写入浏览器存储。浏览器扩展、系统选择器和下载历史由本机管理。只检查来源可信的文件。</p>
 </details>
+<p class="small"><a id="turns" rel="noreferrer" href="https://tryu-ai.github.io/rollout-weight/turns/zh/">只附一张图，几次请求带上它？看八组本机对照 ↗</a></p>
 <details><summary>依据与复算</summary>
 <p>有用户报告，一份会话的图片反复保留在多份文件中。这里仅验证能不能分开计算两类重复，没有接触或复现报告者的真实文件。 <a href="https://github.com/openai/codex/issues/35470" rel="noreferrer">#35470 ↗</a> · <a href="https://github.com/openai/codex/issues/42518" rel="noreferrer">#42518 ↗</a></p>
 <p><a href="https://github.com/tryu-ai/rollout-weight/tree/main/together" rel="noreferrer">源码、命令行、测试与使用说明 ↗</a></p>
@@ -1161,7 +1170,15 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 const RolloutWeight = (() => {
   const BLOCK = 128 * 1024,
     SLICE = 1024 * 1024;
-  const KEYS = new Set(["payload", "type", "images", "image_url", "audio_url", "replacement_history"]);
+  const KEYS = new Set([
+    "payload",
+    "type",
+    "images",
+    "image_url",
+    "audio_url",
+    "file_id",
+    "replacement_history",
+  ]);
   const TYPES = new Set([
     "session_meta",
     "turn_context",
@@ -1221,6 +1238,7 @@ const RolloutWeight = (() => {
     lines: 0,
     largest: 0,
     known: 0,
+    imageReferences: 0,
     groups: {
       checkpoint: blank(),
       tools: blank(),
@@ -1286,6 +1304,7 @@ const RolloutWeight = (() => {
       repeat = 0;
     if (!["other", "invalid", "empty"].includes(kind)) {
       out.known++;
+      out.imageReferences += line.imageReferences;
       out.images.excluded += line.excluded;
       out.audio.excluded += line.audioExcluded;
       out.media.excluded += line.excluded + line.audioExcluded;
@@ -1421,6 +1440,7 @@ const RolloutWeight = (() => {
     payload: false,
     candidates: [],
     fields: 0,
+    imageReferences: 0,
     audioExcluded: 0,
     excluded: 0,
   });
@@ -1477,6 +1497,12 @@ const RolloutWeight = (() => {
         this.f.push(c);
         return;
       }
+      // Only presence matters. Never construct, fingerprint or compare a file ID.
+      if (this.kind === 8) {
+        this.stack[this.stack.length - 1].hasFileId = true;
+        this.kind = 0;
+        return;
+      }
       if (!this.kind || this.kind === 5) return;
       if (c > 127 || this.text.length >= 96) {
         this.kind = this.kind === 1 ? 5 : 0;
@@ -1526,8 +1552,10 @@ const RolloutWeight = (() => {
         }
         top.state = "colon";
       } else if (this.kind === 2) this.row.type = TYPES.has(value) ? value : "";
-      else if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
-      else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
+      else if (this.kind === 3 || this.kind === 7) {
+        if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
+        if (value === "input_image") this.stack[this.stack.length - 1].imageInput = true;
+      } else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
         this.exclude();
       this.mode = 0;
       this.text = "";
@@ -1606,6 +1634,8 @@ const RolloutWeight = (() => {
         const end = p.array ? 93 : 125;
         if (p.state === "first" || p.state === "after") {
           if (c === end) {
+            // Match only sibling fields in a single input_image object, in either order.
+            if (p.imageInput && p.hasFileId) record.imageReferences++;
             arr.pop();
             return;
           }
@@ -1640,6 +1670,8 @@ const RolloutWeight = (() => {
           payload,
           inside,
           inPayload: !!(payload || p?.inPayload),
+          imageInput: false,
+          hasFileId: false,
           key: "",
           keys: c === 91 ? null : new Set(),
           state: "first",
@@ -1648,18 +1680,14 @@ const RolloutWeight = (() => {
       }
       if (c === S) {
         const image = p?.inPayload && (k === "image_url" || (p.array && p.slot === "images"));
-        return this.startString(
-          image
-            ? 4
-            : p?.inPayload && k === "audio_url"
-              ? 6
-              : k === "type" && depth === 1
-                ? 2
-                : k === "type" && p?.payload
-                  ? 3
-                  : 0,
-          !!p?.inside,
-        );
+        let kind = 0;
+        if (image) kind = 4;
+        else if (p?.inPayload && k === "audio_url") kind = 6;
+        else if (k === "type" && depth === 1) kind = 2;
+        else if (k === "type" && p?.payload) kind = 3;
+        else if (k === "type" && p?.inPayload) kind = 7;
+        else if (k === "file_id" && p?.inPayload) kind = 8;
+        return this.startString(kind, !!p?.inside);
       }
       if (c === 45 || digit(c)) {
         this.mode = 2;
@@ -1881,6 +1909,7 @@ const FileOverlap = (() => {
       bytes: 0,
       lines: 0,
       known: 0,
+      imageReferences: 0,
       invalid: 0,
       other: 0,
       blank: 0,
@@ -1928,6 +1957,7 @@ const FileOverlap = (() => {
         out.bytes += report.bytes;
         out.lines += report.lines;
         out.known += report.known;
+        out.imageReferences += report.imageReferences;
         out.invalid += report.groups.invalid.count;
         out.other += report.groups.other.count;
         out.blank += report.groups.empty.count;
@@ -2299,6 +2329,7 @@ function showDemo(key) {
         r.stored !== 3 * 9925 ||
         m.bytes !== 36 * 684 ||
         r.invalid ||
+        r.imageReferences ||
         r.unclassified
       )
         return failed(warnings.count);
@@ -2398,7 +2429,14 @@ function paint(r) {
     ? t("重合范围不另加到下面三项。", "Do not add that overlap to the three parts below.")
     : t("无法由此排除文件引用和其他媒体。", "This cannot rule out references or other media.");
   set("scope", recap + " " + note);
-  const warning = !!(r.noMatches || r.other || r.invalid || r.excluded || r.unclassified);
+  const warning = !!(
+    r.imageReferences ||
+    r.noMatches ||
+    r.other ||
+    r.invalid ||
+    r.excluded ||
+    r.unclassified
+  );
   const details = el("div", undefined, warning ? "attention" : "");
   const caption = t(
     "共 " +
@@ -2443,7 +2481,22 @@ function paint(r) {
     el("b", warning ? t("先检查覆盖范围", "Check coverage first") : t("统计范围", "Coverage")),
     el("p", caption + " " + gaps),
   );
-  if (warning)
+  if (r.imageReferences)
+    details.append(
+      el(
+        "p",
+        t(
+          "另有 " +
+            num(r.imageReferences) +
+            " 处图片文件引用。只统计了引用次数，未获取或比较这些图片。",
+          "Image file references: " +
+            num(r.imageReferences) +
+            ". Only occurrences were counted. No files were fetched or compared by ID.",
+        ),
+        "refs",
+      ),
+    );
+  if (warning && (r.noMatches || r.unclassified || r.invalid || r.other || r.excluded))
     details.append(
       el(
         "p",

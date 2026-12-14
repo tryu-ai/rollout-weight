@@ -146,6 +146,13 @@ function format(r, z) {
         a.sharedBytes,
     );
   }
+  if (r.imageReferences)
+    lines.push(
+      t(
+        "另有 " + r.imageReferences + " 处图片文件引用。未打开引用或按编号查重。",
+        "Image file references: " + r.imageReferences + ". No files fetched or IDs compared.",
+      ),
+    );
   if (r.invalid || r.other || r.excluded || r.unclassified || r.noMatches)
     lines.push(
       t("请复核覆盖范围。未识别的内容未计入。", "Check coverage. Unrecognized content is excluded."),

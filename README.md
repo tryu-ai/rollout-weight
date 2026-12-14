@@ -4,6 +4,8 @@
 
 [Open the inspector](https://tryu-ai.github.io/rollout-weight/) · [中文界面](https://tryu-ai.github.io/rollout-weight/zh/) · [中文说明](README.zh.md) · [How the counts work](METHOD.md)
 
+**One image in the log. How many requests carried it?** [Replay eight trials](https://tryu-ai.github.io/rollout-weight/turns/). Attach on turn 1, 2 or 3 and our local receiver saw the image in 3, 2 or 1 requests. CLI 0.159.2, fixed replies, no live model. [Method and limitations](turns/README.md)
+
 **Have several logs?** [Compare files together](https://tryu-ai.github.io/rollout-weight/together/). In the first example each file has zero repeats, yet 24 of the 36 image writes are extra copies. [CLI, independent tests and limits](together/README.md)
 
 [![Two synthetic Codex logs of equal size with 52 image payloads each. One contains 43 extra copies, the other contains none.](cover.png)](https://tryu-ai.github.io/rollout-weight/)

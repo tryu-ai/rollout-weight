@@ -97,6 +97,7 @@ def test(n, each, total):
             "noMatches",
         )
     ] == [n, stored, total, quantity + n, quantity + n, 0, 0, 0, 0, 0, 0]
+    assert report["imageReferences"] == 0
     assert report["images"] == report["media"] and not any(report["audio"].values())
     assert report["media"] == dict(
         count=quantity,

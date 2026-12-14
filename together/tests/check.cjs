@@ -277,3 +277,23 @@ test("Batch accepts a dense repeated fixture while single-file defaults remain u
   const o = b.finish();
   allCounts(o.images, { count: 483517, distinct: 1, within: 483515, across: 1, most: 483517 });
 });
+
+test("A shared file ID cannot identify equal inline images", async () => {
+  const encode = (v) =>
+    Buffer.from(JSON.stringify({ type: "response_item", payload: { type: "message", content: v } }));
+  const pic = (s) => ({ type: "input_image", image_url: "data:image/png;base64," + s });
+  const a = { type: "input_image", file_id: secret };
+  const b = { file_id: secret, type: "input_image" };
+  for (const run of [
+    [encode([a, pic("QQ==")]), encode([b, pic("Qg==")])],
+    [encode([a]), encode([b])],
+  ]) {
+    const report = await group(run, 2);
+    assert.equal(report.imageReferences, 2);
+    assert.equal(report.media.within + report.media.across + report.media.sharedCount, 0);
+    assert.equal(report.unclassified + report.excluded, 0);
+    assert(!JSON.stringify(report).includes(secret));
+    assert.match(format(report, false), /Image file references: 2/);
+    assert.match(format(report, true), /2 处图片文件引用/);
+  }
+});

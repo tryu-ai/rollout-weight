@@ -5,7 +5,15 @@
 const RolloutWeight = (() => {
   const BLOCK = 128 * 1024,
     SLICE = 1024 * 1024;
-  const KEYS = new Set(["payload", "type", "images", "image_url", "audio_url", "replacement_history"]);
+  const KEYS = new Set([
+    "payload",
+    "type",
+    "images",
+    "image_url",
+    "audio_url",
+    "file_id",
+    "replacement_history",
+  ]);
   const TYPES = new Set([
     "session_meta",
     "turn_context",
@@ -65,6 +73,7 @@ const RolloutWeight = (() => {
     lines: 0,
     largest: 0,
     known: 0,
+    imageReferences: 0,
     groups: {
       checkpoint: blank(),
       tools: blank(),
@@ -130,6 +139,7 @@ const RolloutWeight = (() => {
       repeat = 0;
     if (!["other", "invalid", "empty"].includes(kind)) {
       out.known++;
+      out.imageReferences += line.imageReferences;
       out.images.excluded += line.excluded;
       out.audio.excluded += line.audioExcluded;
       out.media.excluded += line.excluded + line.audioExcluded;
@@ -265,6 +275,7 @@ const RolloutWeight = (() => {
     payload: false,
     candidates: [],
     fields: 0,
+    imageReferences: 0,
     audioExcluded: 0,
     excluded: 0,
   });
@@ -321,6 +332,12 @@ const RolloutWeight = (() => {
         this.f.push(c);
         return;
       }
+      // Only presence matters. Never construct, fingerprint or compare a file ID.
+      if (this.kind === 8) {
+        this.stack[this.stack.length - 1].hasFileId = true;
+        this.kind = 0;
+        return;
+      }
       if (!this.kind || this.kind === 5) return;
       if (c > 127 || this.text.length >= 96) {
         this.kind = this.kind === 1 ? 5 : 0;
@@ -370,8 +387,10 @@ const RolloutWeight = (() => {
         }
         top.state = "colon";
       } else if (this.kind === 2) this.row.type = TYPES.has(value) ? value : "";
-      else if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
-      else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
+      else if (this.kind === 3 || this.kind === 7) {
+        if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
+        if (value === "input_image") this.stack[this.stack.length - 1].imageInput = true;
+      } else if ((this.kind === 4 || this.kind === 6) && /^data:(?:audio|image)\//i.test(value))
         this.exclude();
       this.mode = 0;
       this.text = "";
@@ -450,6 +469,8 @@ const RolloutWeight = (() => {
         const end = p.array ? 93 : 125;
         if (p.state === "first" || p.state === "after") {
           if (c === end) {
+            // Match only sibling fields in a single input_image object, in either order.
+            if (p.imageInput && p.hasFileId) record.imageReferences++;
             arr.pop();
             return;
           }
@@ -484,6 +505,8 @@ const RolloutWeight = (() => {
           payload,
           inside,
           inPayload: !!(payload || p?.inPayload),
+          imageInput: false,
+          hasFileId: false,
           key: "",
           keys: c === 91 ? null : new Set(),
           state: "first",
@@ -492,18 +515,14 @@ const RolloutWeight = (() => {
       }
       if (c === S) {
         const image = p?.inPayload && (k === "image_url" || (p.array && p.slot === "images"));
-        return this.startString(
-          image
-            ? 4
-            : p?.inPayload && k === "audio_url"
-              ? 6
-              : k === "type" && depth === 1
-                ? 2
-                : k === "type" && p?.payload
-                  ? 3
-                  : 0,
-          !!p?.inside,
-        );
+        let kind = 0;
+        if (image) kind = 4;
+        else if (p?.inPayload && k === "audio_url") kind = 6;
+        else if (k === "type" && depth === 1) kind = 2;
+        else if (k === "type" && p?.payload) kind = 3;
+        else if (k === "type" && p?.inPayload) kind = 7;
+        else if (k === "file_id" && p?.inPayload) kind = 8;
+        return this.startString(kind, !!p?.inside);
       }
       if (c === 45 || digit(c)) {
         this.mode = 2;
