@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="@lang@" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@hash@' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
+<meta name="theme-color" content="#fbfaf5">
+<title>@title@</title>
+<meta name="description" content="@desc@">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M3 27l15 7 15-7M3 19l15 7 15-7' stroke='%23288767' stroke-width='4' fill='none'/%3E%3Cpath fill='%23fb7444' d='m1 10 17 8 17-8L18 2Z'/%3E%3C/svg%3E">
+<link rel="canonical" href="@url@">
+<link rel="alternate" hreflang="en" href="@home@last/">
+<link rel="alternate" hreflang="zh-Hans" href="@home@last/zh/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="@title@">
+<meta property="og:description" content="@desc@">
+<meta property="og:url" content="@url@">
+<meta property="og:image" content="@home@last/@cover@">
+<meta property="og:image:alt" content="@alt@">
+<meta name="twitter:card" content="summary_large_image">
+<style>@style@</style>
+</head>
+<body spellcheck="false">
+<svg width="0" height="0" aria-hidden="true" class="icons">
+<symbol id="mark" viewBox="0 0 36 36"><path d="M3 27l15 7 15-7M3 19l15 7 15-7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/><path d="M1 10l17 8 17-8L18 2Z" fill="#fc7848"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M4 17v4h16v-4M12 3v12m-5-5 5 5 5-5"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-6-6 6 6-6 6"/></symbol>
+</svg>
+<header><div class="wrap bar">
+<div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg><span>Rollout Weight</span></div>
+<nav aria-label="@more@">
+<a class="download" href="index.html" id="offline" download="rollout-last-@key@.html"><svg aria-hidden="true"><use href="#down"/></svg>@savePage@</a>
+<a lang="@other@" href="@home@last/@locale@" rel="noreferrer" id="language">@language@</a>
+<a href="@repo@" class="github" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+</nav></div></header>
+<main class="wrap">
+<div class="top">
+<div class="lede"><div class="eyebrow"><i></i>@kicker@</div><h1>@headline@</h1><p>@intro@</p>
+<details id="help"><summary>@where@</summary>
+<p>@find@ <code>~/.codex/sessions/</code> @or@ <code>%USERPROFILE%\.codex\sessions\</code>@point@ @safe@</p></details>
+</div>
+<div id="zone">
+<div class="zonehead"><svg aria-hidden="true"><use href="#key"/></svg>@local@</div>
+<input type="file" id="pick" accept=".jsonl,.zst,.gz,.ndjson" hidden>
+<div id="pickbox">
+<button class="primary" id="choose" type="button"><svg aria-hidden="true"><use href="#file"/></svg>@choose@</button>
+<div class="formats">.jsonl <b>·</b> .jsonl.zst <b>·</b> .jsonl.gz</div>
+<p>@speed@</p>
+</div>
+<div id="busy" hidden><strong id="percent"></strong><progress id="meter" value="0" max="100"></progress><p id="speed"></p><button id="cancel" class="inverse" type="button">@cancel@</button></div>
+</div>
+</div>
+<noscript>@script@</noscript>
+<p id="error" role="alert" hidden></p>
+<div id="stage">
+<section id="results" aria-labelledby="heading">
+<div class="row"><h2 id="heading" tabindex="-1"></h2>
+<div class="row buttons"><button id="sample" class="quiet" type="button">@sample@</button><button id="clear" class="quiet" type="button">@clear@</button></div></div>
+<p class="sr" role="status" id="announce"></p>
+<div id="view" hidden>
+<div id="ribbon"><b id="tag"></b><span id="facts"></span><span id="end"></span></div>
+<div id="flags"></div>
+<details id="more"><summary>@how@</summary><p id="stats"></p><p>@rules@</p></details>
+<div id="searchPanel">
+<form id="search" autocomplete="off"><label class="sr" for="term">@needle@</label><input type="search" id="term" maxlength="120" placeholder="@needle@" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off"><button id="scan" class="minor" type="submit">@entire@</button>
+<button id="tail" class="quiet" type="button">@recent@</button></form>
+<div class="tip">@literal@</div></div>
+<div id="shield">
+<div class="shieldicon"><svg aria-hidden="true"><use href="#key"/></svg></div><div><h3 id="masked"></h3><p id="guard"></p></div>
+<button type="button" id="show" class="primary">@show@</button></div>
+<div id="open" hidden>
+<div class="panel"><div class="row controls" role="group" aria-label="@filter@">
+<button class="filter" type="button" data-side="all" aria-pressed="true">@all@</button>
+<button class="filter" type="button" data-side="user" aria-pressed="false">@user@</button>
+<button class="filter" type="button" data-side="reply" aria-pressed="false">@reply@</button>
+</div><button type="button" id="hide" class="quiet">@hide@</button></div>
+<div class="tip" id="hint"></div>
+<ol id="rows"></ol><p id="blank" hidden>@blank@</p>
+<button class="minor" id="older" type="button" hidden></button>
+</div>
+</div>
+</section>
+<aside id="pad" aria-labelledby="take">
+<div class="paper"><div class="row"><h2 id="take">@note@</h2><span class="bubble" id="number">0</span></div>
+<p id="selection">@guide@</p>
+<button class="primary" id="preview" type="button" disabled>@preview@<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+<p class="tip">@check@</p></div>
+<div class="smallprint">@limits@</div>
+</aside>
+</div>
+<section class="questions" aria-label="@more@">
+<details><summary>@what@</summary><p>@supported@</p></details>
+<details><summary>@protect@</summary><p>@private@</p></details>
+<details><summary>@large@</summary><p>@sizes@</p></details>
+</section>
+</main>
+<footer><div class="wrap bar"><span>@independent@</span><div class="row"><a rel="noopener noreferrer" target="_blank" href="@home@@own@">@weigh@ ↗</a><a rel="noopener noreferrer" target="_blank" href="@repo@">@source@ ↗</a></div></div></footer>
+<dialog id="editor" aria-labelledby="edit"><div class="row"><h2 id="edit">@review@</h2><button class="quiet" type="button" id="close">@back@</button></div>
+<p id="sensitive">@reviewHelp@</p>
+<label for="draft" class="sr">@note@</label><textarea id="draft" aria-describedby="sensitive" rows="10" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea>
+<div class="row subfoot"><span class="tip" id="draftSize"></span><button id="save" type="button" class="primary"><svg aria-hidden="true"><use href="#down"/></svg>@save@</button></div>
+</dialog>
+<script type="text/plain" id="credits">@credits@</script>
+<script type="text/plain" id="engine">@worker@</script>
+<script>@main@</script>
+</body>
+</html>

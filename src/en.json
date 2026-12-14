@@ -105,5 +105,6 @@
     }
   },
   "audio": "Audio",
-  "soundcase": "Audio report"
+  "soundcase": "Audio report",
+  "last": "Thread stuck? Read the last messages"
 }
