@@ -1,0 +1,15 @@
+*.jsonl
+*.ndjson
+*.zst
+*.gz
+*.zip
+*.db
+*.sqlite*
+*.log
+*.wasm
+.env*
+.DS_Store
+__pycache__/
+.venv/
+node_modules/
+rollout-weight.png

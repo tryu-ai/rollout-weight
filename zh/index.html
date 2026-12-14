@@ -1,0 +1,2471 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f7f6ef">
+<meta name="description" content="看懂 Codex 会话文件为何变大。用浏览器本地统计重复图片编码、压缩记录和工具输出，支持离线读取 JSONL、Zstd 与 Gzip，无需上传日志。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2036%2036'%3E%3Cpath%20d='M3%2027l15%207%2015-7M3%2019l15%207%2015-7'%20stroke='%23288767'%20stroke-width='3'%20fill='none'/%3E%3Cpath%20fill='%23ff7840'%20d='M1%2010%2018%202l17%208-17%208Z'/%3E%3C/svg%3E">
+<link rel="canonical" href="https://tryu-ai.github.io/rollout-weight/zh/">
+<link rel="alternate" hreflang="en" href="https://tryu-ai.github.io/rollout-weight/">
+<link rel="alternate" hreflang="zh-Hans" href="https://tryu-ai.github.io/rollout-weight/zh/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="同一张图，存了几次？ · Rollout Weight">
+<meta property="og:description" content="看懂 Codex 会话文件为何变大。用浏览器本地统计重复图片编码、压缩记录和工具输出，支持离线读取 JSONL、Zstd 与 Gzip，无需上传日志。">
+<meta property="og:url" content="https://tryu-ai.github.io/rollout-weight/zh/">
+<meta property="og:image" content="https://tryu-ai.github.io/rollout-weight/cover-zh.png">
+<meta property="og:image:alt" content="同一张图，存了几次？ · Rollout Weight">
+<meta name="twitter:card" content="summary_large_image">
+<title>同一张图，存了几次？ · Rollout Weight</title>
+<style>* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light;
+  --paper: #f8f7f2;
+  --ink: #152528;
+  --secondary: #536364;
+  --rule: #d3d8d3;
+  --accent: #ff7949;
+  --jade: #88e0bf;
+  --other: #648086;
+  --night: #102328;
+  --light: #dae7de;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+html {
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "PingFang SC",
+    "Noto Sans CJK SC",
+    "Microsoft YaHei",
+    system-ui,
+    sans-serif;
+  font-size: 16px;
+  line-height: 1.58;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+body,
+dl,
+dd,
+h1,
+h2,
+h3,
+p,
+figure {
+  margin: 0;
+}
+button,
+a {
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: inherit;
+}
+button {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+a {
+  text-underline-offset: 4px;
+}
+a:hover,
+.bare:hover {
+  color: #056955;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.57;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #c7571a;
+  outline-offset: 4px;
+}
+b,
+strong {
+  font-weight: 675;
+}
+.symbols {
+  position: absolute;
+  pointer-events: none;
+}
+.ico {
+  width: 1.22em;
+  height: 1.22em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.82;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+button,
+.logo,
+.local {
+  display: inline-flex;
+  gap: 0.55em;
+  align-items: center;
+  justify-content: center;
+}
+.wrap {
+  width: min(1060px, 91vw);
+  margin: auto;
+}
+.top,
+nav,
+.line,
+.bridge,
+.loading,
+.headrow,
+.axis,
+.keys,
+footer,
+.tabs,
+.samples {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+[hidden] {
+  display: none !important;
+}
+header {
+  border-bottom: 1px solid var(--rule);
+}
+.top {
+  padding: 18px 0;
+}
+.logo {
+  font-size: 1.17rem;
+  letter-spacing: -0.04em;
+  font-weight: 760;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.logo svg {
+  width: 31px;
+  height: 31px;
+}
+nav {
+  gap: clamp(14px, 2.5vw, 32px);
+  font-size: 0.88rem;
+}
+nav a {
+  text-decoration: none;
+}
+nav > * {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+.intro {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  align-items: center;
+  gap: clamp(25px, 5vw, 75px);
+  padding: clamp(28px, 4.25vw, 55px) 0 0;
+}
+.over {
+  font: 650 0.78rem/1.5 var(--mono);
+  color: #1e6e5d;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.over span {
+  width: 7px;
+  height: 7px;
+  background: #198568;
+  border-radius: 50%;
+}
+h1 {
+  margin: 0.27em 0 0.3em;
+  font-size: clamp(36px, 4.26vw, 58px);
+  line-height: 1.08;
+  letter-spacing: -0.054em;
+  text-wrap: balance;
+}
+:lang(zh) h1 {
+  font-size: clamp(33px, 3.92vw, 49px);
+  line-height: 1.24;
+  letter-spacing: -0.042em;
+}
+.lead p {
+  font-size: 1.025rem;
+  max-width: 35em;
+  color: var(--secondary);
+}
+.dark,
+.quiet {
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.97rem;
+  line-height: 1.25;
+  font-weight: 650;
+  min-height: 48px;
+  padding: 14px 22px;
+  border-radius: 9px;
+}
+.dark:hover {
+  background: #22554d;
+}
+.quiet {
+  background: #e4ebe6;
+  color: var(--ink);
+}
+#drop {
+  border: 1.6px dashed #7d9c96;
+  border-radius: 17px;
+  text-align: center;
+  padding: 27px 16px 19px;
+  background: #eff3eb;
+  overflow-wrap: anywhere;
+  transition: background 100ms;
+}
+#drop.hovering {
+  border-color: #205b4c;
+  background: #d2efdf;
+}
+#select .dark {
+  min-height: 51px;
+  font-size: 1.02rem;
+}
+.hint {
+  line-height: 1.48;
+  font-size: 0.855rem;
+  margin: 0.68rem 0;
+  color: #425857;
+}
+.local {
+  font-size: 0.8rem;
+  color: #256353;
+}
+.local svg {
+  width: 15px;
+  height: 15px;
+}
+.loading,
+.line {
+  gap: 13px;
+}
+progress {
+  width: 100%;
+  height: 17px;
+  accent-color: #216a58;
+  margin: 8px 0;
+}
+summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 650;
+}
+summary:hover {
+  color: #186252;
+}
+.locate {
+  margin: 15px 0 26px;
+  font-size: 0.88rem;
+  color: #485958;
+  line-height: 1.7;
+}
+.locate summary {
+  font-weight: 570;
+}
+details p {
+  margin: 0.65em 0;
+}
+code {
+  font-family: var(--mono);
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+.warning,
+#caution {
+  background: #fff0da;
+  color: #723e16;
+  border-left: 3px solid #c96322;
+  padding: 10px 15px;
+  margin-top: 13px;
+}
+.tabs {
+  padding: 0.94rem 0;
+  border-top: 1px solid var(--rule);
+  gap: 0.5rem 1.25rem;
+}
+.samples {
+  justify-content: flex-start;
+  gap: 0.45em 0.54em;
+  font-size: 0.88rem;
+}
+.samples > span {
+  margin-right: 0.43em;
+  font-weight: 560;
+  color: var(--secondary);
+}
+.scenario {
+  background: #eceee8;
+  color: #354947;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0.5em 0.88em;
+  font-weight: 600;
+}
+.scenario:hover {
+  border-color: #8ca39f;
+}
+.scenario[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+#clear {
+  font-size: 0.86rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.board {
+  background: var(--night);
+  color: #f9f9ed;
+  border-radius: 19px;
+  padding: clamp(18px, 3.5vw, 36px);
+  --accent: #ff834f;
+}
+.headrow {
+  font-size: 0.84rem;
+  gap: 0.4em 1em;
+  color: #d7e5e4;
+  font-weight: 520;
+}
+.tag {
+  color: #c5f2dd;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.tag:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--jade);
+}
+#weight {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+.results {
+  display: grid;
+  grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.55fr);
+  align-items: center;
+  gap: clamp(14px, 4.2vw, 60px);
+  padding: 1.75rem 0 1.3rem;
+}
+#ratio {
+  display: block;
+  white-space: nowrap;
+  line-height: 1;
+  letter-spacing: -0.068em;
+  font-weight: 630;
+  font-size: clamp(55px, 7.65vw, 101px);
+  font-family: Arial, "Helvetica Neue", sans-serif;
+  color: var(--accent);
+}
+.figure h2 {
+  font-size: clamp(1.01rem, 1.7vw, 1.2rem);
+  line-height: 1.38;
+  font-weight: 620;
+  margin: 0.55rem 0;
+}
+#extent {
+  color: #c6d9d8;
+  font-size: 0.875rem;
+}
+.keys {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  justify-content: flex-start;
+  gap: 0.44em 1.12em;
+  color: #e6eee9;
+}
+.keys span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.keys i {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+  border-radius: 2px;
+}
+.orange {
+  background: var(--accent);
+}
+.mint {
+  background: var(--jade);
+}
+.slate {
+  background: var(--other);
+}
+#graph {
+  height: 128px;
+  display: flex;
+  margin: 12px 0 0;
+  position: relative;
+  background: linear-gradient(#314547 1px, transparent 1px) 0 0/100% 33.33%;
+  border-bottom: 1px solid #79918e;
+  isolation: isolate;
+}
+.column {
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0;
+  padding: 0 clamp(0.35px, 0.1vw, 1.55px);
+  position: relative;
+}
+.column i {
+  display: block;
+}
+.column i:first-child {
+  border-radius: 2px 2px 0 0;
+}
+.column.cpt:after {
+  content: "";
+  position: absolute;
+  bottom: -10px;
+  width: 4px;
+  height: 4px;
+  background: #eef9ef;
+  border-radius: 50%;
+  left: calc(50% - 2px);
+}
+.column:hover,
+.column.on {
+  background: #ffffff16;
+  box-shadow: inset 0 0 0 1px #dfeddb90;
+}
+.column:focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 1px;
+}
+.axis {
+  justify-content: space-between;
+  gap: 5px;
+  font-size: 0.71rem;
+  color: #c6d9d8;
+  margin: 14px 0 0;
+}
+.dot:before {
+  content: "●";
+  font-size: 0.73em;
+  margin-right: 5px;
+  color: white;
+}
+.hover {
+  min-height: 1.55em;
+  margin: 5px 0 0;
+  color: #d8e7e5;
+  font-size: 0.77rem;
+}
+#facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 1.16rem;
+  border-top: 1px solid #425856;
+}
+#facts span {
+  display: block;
+  font-size: 0.83rem;
+  color: #c6d9d8;
+}
+#facts b {
+  display: block;
+  letter-spacing: -0.03em;
+  font-size: clamp(23px, 2.8vw, 35px);
+  line-height: 1.28;
+  font-weight: 610;
+  overflow-wrap: anywhere;
+}
+.bridge {
+  margin: 24px 0 27px;
+  align-items: flex-start;
+}
+.bridge > div {
+  flex: 1;
+  min-width: 0;
+}
+.bridge p {
+  font-size: 0.935rem;
+  max-width: 50em;
+  margin-top: 5px;
+  color: #405554;
+}
+.bridge h3 {
+  font-size: 1.18rem;
+  line-height: 1.43;
+}
+.parts,
+.methods,
+footer {
+  border-top: 1px solid var(--rule);
+  padding: 22px 0 26px;
+}
+.parts summary {
+  font-size: 1.12rem;
+}
+table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 0.91rem;
+}
+th,
+td {
+  padding: 10px 5px;
+  border-bottom: 1px solid #e0e4db;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+thead {
+  font-size: 0.82rem;
+  color: var(--secondary);
+}
+th:first-child {
+  text-align: left;
+  width: 39%;
+  padding-left: 0;
+}
+td:last-child,
+th:last-child {
+  padding-right: 0;
+}
+td:last-child {
+  position: relative;
+  isolation: isolate;
+}
+td i {
+  display: block;
+  position: absolute;
+  right: 0;
+  background: #c5e6d5;
+  height: 6px;
+  border-radius: 2px;
+  bottom: 1px;
+  z-index: -1;
+}
+.methods {
+  padding: 25px 0 40px;
+}
+.methods h2 {
+  font-size: 1.32rem;
+  margin-bottom: 0.7em;
+}
+.methods p,
+.parts p {
+  color: #445554;
+  font-size: 0.92rem;
+  margin: 0.75rem 0;
+  max-width: 67em;
+  overflow-wrap: anywhere;
+}
+.methods a {
+  color: #155746;
+}
+footer {
+  font-size: 0.8rem;
+  color: var(--secondary);
+}
+.wrap:is(footer) {
+  padding-bottom: 2.25rem;
+}
+.sr {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  width: 1px;
+  height: 1px;
+}
+dialog {
+  max-width: min(665px, 94vw);
+  width: 100%;
+  padding: clamp(16px, 3vw, 28px);
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  border-radius: 18px;
+  max-height: 94dvh;
+}
+dialog::backdrop {
+  background: #0b1d22a8;
+}
+dialog h2 {
+  font-size: 1.28rem;
+}
+dialog p,
+dialog details {
+  font-size: 0.88rem;
+  color: var(--secondary);
+  margin: 0.8em 0;
+}
+#card {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+}
+#shareactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+pre {
+  font: normal 0.81rem/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+@media (max-width: 820px) {
+  .intro {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 19px;
+  }
+  #drop {
+    padding-inline: 10px;
+  }
+  .results {
+    gap: 20px;
+  }
+  .top {
+    padding: 14px 0;
+  }
+  .keys {
+    gap: 0.42rem 0.85rem;
+  }
+  .headrow {
+    font-size: 0.8rem;
+  }
+  #facts span {
+    font-size: 0.79rem;
+  }
+  .hover {
+    font-size: 0.745rem;
+  }
+}
+@media (max-width: 705px) {
+  .intro,
+  .results {
+    display: block;
+  }
+  .intro {
+    padding-top: 23px;
+  }
+  h1,
+  :lang(zh) h1 {
+    max-width: 15em;
+    margin-top: 0.3em;
+  }
+  .lead p {
+    font-size: 0.94rem;
+  }
+  .top {
+    gap: 5px 16px;
+  }
+  .logo {
+    font-size: 1.08rem;
+  }
+  .logo svg {
+    width: 26px;
+    height: 26px;
+  }
+  nav {
+    gap: 16px;
+    font-size: 0.8rem;
+  }
+  #drop {
+    margin-top: 16px;
+    padding: 15px 10px 12px;
+  }
+  #select .dark {
+    min-height: 44px;
+    padding: 12px 19px;
+    font-size: 0.94rem;
+  }
+  .hint {
+    margin: 6px 0 4px;
+    font-size: 0.8rem;
+  }
+  .local {
+    font-size: 0.785rem;
+  }
+  .locate {
+    margin: 10px 0 18px;
+  }
+  .samples {
+    font-size: 0.82rem;
+  }
+  .scenario {
+    padding: 0.47em 0.75em;
+  }
+  .figure {
+    margin: 0 0 19px;
+  }
+  #ratio {
+    font-size: clamp(62px, 13vw, 75px);
+  }
+  .results {
+    padding: 1.1em 0 0.9em;
+  }
+  .figure h2 {
+    margin: 5px 0;
+  }
+  .keys {
+    gap: 0.35em 0.95em;
+  }
+  .hover {
+    min-height: 2.8em;
+  }
+  #graph {
+    height: 101px;
+  }
+  .axis {
+    font-size: 0.7rem;
+  }
+  #weight {
+    font-size: 0.75rem;
+  }
+  #facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .bridge {
+    display: block;
+  }
+  .bridge .dark {
+    margin-top: 15px;
+    width: 100%;
+  }
+  .board {
+    border-radius: 15px;
+  }
+  table {
+    font-size: 0.84rem;
+  }
+  th,
+  td {
+    padding: 0.62em 0.32em;
+  }
+  th:first-child {
+    width: 35%;
+  }
+  th:nth-child(2) {
+    width: 17%;
+  }
+  th:nth-child(3) {
+    width: 28%;
+  }
+  .samples > span {
+    width: 100%;
+  }
+  .dark,
+  .quiet {
+    font-size: 0.9rem;
+  }
+}
+@media (max-width: 469px) {
+  .logo {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .top {
+    justify-content: flex-start;
+  }
+  nav {
+    width: 100%;
+    gap: 13px;
+  }
+  #start {
+    scroll-margin-top: 20px;
+  }
+  .keys {
+    font-size: 0.745rem;
+  }
+  #drop {
+    border-radius: 12px;
+  }
+  .scenario {
+    font-size: 0.79rem;
+  }
+  h1,
+  :lang(zh) h1 {
+    font-size: clamp(31px, 7.6vw, 37px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .column {
+    animation: rise 0.34s cubic-bezier(0.24, 0.74, 0.22, 1);
+    transform-origin: bottom;
+  }
+  @keyframes rise {
+    from {
+      transform: scaleY(0.1);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+}
+@media print {
+  html {
+    background: white;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    font-size: 11pt;
+  }
+  .intro,
+  #drop,
+  nav,
+  .locate,
+  .tabs,
+  .bridge button,
+  footer,
+  dialog,
+  .methods {
+    display: none;
+  }
+  .board {
+    break-inside: avoid;
+  }
+  .wrap {
+    width: 100%;
+  }
+  .parts th,
+  .parts td {
+    padding: 5px 0;
+  }
+  .bridge {
+    margin: 12px auto;
+  }
+  #graph {
+    height: 100px;
+  }
+  .parts {
+    padding-top: 10px;
+  }
+  .column {
+    animation: none !important;
+  }
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+<symbol id="mark" viewBox="0 0 36 36"><path d="M3 27 l15 7 15-7 M3 19 l15 7 15-7" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"/><path d="M1 10 18 2l17 8-17 8Z" fill="#ff7441"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8Zm0 0v5h5M9 15h6m-3-3v6"/></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="M13 6H4v15h14v-9M11 13 21 3m-8 0h8v8"/></symbol>
+</svg>
+<header><div class="wrap top"><a href="#start" class="logo"><svg aria-hidden="true"><use href="#mark"/></svg>Rollout Weight</a>
+<nav aria-label="更多选项">
+<a class="bare" id="offline" href="./index.html" download="rollout-weight-zh-Hans.html"><svg class="ico" aria-hidden="true"><use href="#down"/></svg>保存离线版</a>
+<a href="../" lang="en">English</a>
+<a href="https://github.com/tryu-ai/rollout-weight" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></div></header>
+<main class="wrap" id="start">
+<div class="intro">
+<div class="lead">
+<div class="over"><span></span>CODEX  /  会话文件体检</div>
+<h1>同一张图，存了几次？</h1><p>为什么一个 Codex 会话能占好几个 GB？选一份日志，看看里面有多少重复的图片编码、压缩记录和工具输出。</p>
+</div>
+<div id="drop">
+<input id="pick" type="file" accept=".jsonl,.ndjson,.gz,.zst" hidden>
+<div id="select"><button type="button" id="choose" class="dark"><svg aria-hidden="true" class="ico"><use href="#file"/></svg>选择本机日志</button>
+<p class="hint">或将一个 .jsonl、.zst 或 .gz 文件拖到这里</p></div>
+<div id="reading" hidden><div class="loading"><strong id="amount">0%</strong><button type="button" id="cancel" class="bare">取消读取</button></div><progress max="100" value="0" aria-label="已读取原文件的比例"></progress></div>
+<div class="local"><svg class="ico" aria-hidden="true"><use href="#lock"/></svg>仅在本机读取，不上传、不改写</div>
+</div>
+</div>
+<noscript><p class="warning">请启用 JavaScript，或使用仓库中的命令行版。</p></noscript>
+<div id="failure" class="warning" hidden role="alert"></div>
+<details class="locate"><summary>日志在哪里？选择前要注意什么？</summary>
+<p>部分版本会把本机会话按年月日保存在 <code>~/.codex/sessions/</code> ，Windows 上常见于 <code>%USERPROFILE%\.codex\sessions\</code>。 自定义了 CODEX_HOME 就从该目录查找。选择自己有权处理、已经停止写入的 rollout 文件。不同客户端和设置可能不会留下这类文件。</p>
+<p>日志可能含有敏感内容。可先下载本页，断网后打开，或在仓库目录用 Node.js 24+ 运行 <code>node weigh.cjs -- example.jsonl.zst</code></p>
+<p>不选会话目录、数据库或诊断包。请勿把原始日志发给他人。清除统计会关闭读取线程并清空页面结果，不能保证物理内存立即抹除。</p>
+</details>
+<section id="studio" aria-label="文件构成">
+<div class="tabs">
+<div class="samples" role="group" aria-label="合成示例"><span>合成示例</span>
+<button type="button" class="scenario" data-case="echo">图片重复</button>
+<button type="button" class="scenario" data-case="fresh">张张不同</button>
+<button type="button" class="scenario" data-case="tools">工具输出多</button></div>
+<button id="clear" class="bare" type="button" hidden>清除统计</button></div>
+<div role="status" class="sr" id="status"></div>
+<div id="output" hidden>
+<div class="board">
+<div class="headrow"><div class="tag" id="tag"></div><span id="weight"></span></div>
+<div class="results">
+<div class="figure"><span id="ratio"></span>
+<h2>重复图片编码占整个文件</h2>
+<p id="extent"></p></div>
+<div class="chart">
+<div class="keys"><span><i class="orange"></i>重复编码</span><span><i class="mint"></i>首次编码</span><span><i class="slate"></i>其余字节</span></div>
+<div id="graph" role="group" aria-label="按行分组的文件构成。左右键切换，Home 或 End 跳至两端。"></div>
+<div class="axis"><span>开头</span><span class="dot">压缩记录</span><span>末尾</span></div>
+<div class="hover" id="detail"></div></div>
+</div>
+<div id="facts"></div>
+</div>
+<div class="bridge"><div><h3 id="heading"></h3><p id="finding"></p><p id="caution" hidden></p></div>
+<button id="export" class="dark" type="button"><svg class="ico" aria-hidden="true"><use href="#share"/></svg>预览分享卡</button></div>
+<details class="parts" id="parts" open>
+<summary>哪类记录占得最多？</summary>
+<p>每一行只进一类，按解压后大小排序，计入换行符。图片可能就在这些记录里，不能把上方占比再加一次。</p>
+<table><thead><tr><th>记录类型</th><th>行数</th><th>大小</th><th>占比</th></tr></thead>
+<tbody id="groups"></tbody></table><p id="limits"></p><p id="history"></p>
+</details>
+</div>
+</section>
+<section class="methods" id="method">
+<h2>怎样理解这份结果？</h2>
+<p><strong>一条线索。</strong> 有位用户报告单个会话文件约 2.7 GiB。要分清是图片反复写入，还是大段工具输出，先点上面两个同样大的合成示例。橙色部分标出重复出现的图像编码。</p><p><strong>怎么看。</strong> 横轴按文件行号排列，柱高表示这组记录的字节数。白点表示含 <code>compacted</code> 记录。重复按文件顺序判断，支持 <code>payload</code> 内 <code>image_url</code> 和 <code>images[]</code> 中常见的 Base64 图片数据网址。比较编码本身，不还原图片。</p><p><strong>边界。</strong> 相同画面重新编码可能不匹配。结果无法说明上传次数、模型费用、故障原因或可释放磁盘空间。不要据此删改会话。每次最多读取 64 GiB 逻辑数据、30 万次图片载荷，每行最多 5 万次，Zstd 窗口上限 32 MiB。</p>
+<p><a href="https://github.com/tryu-ai/rollout-weight/blob/main/README.zh.md" rel="noreferrer">查看源码与判定规则 ↗</a>　<a href="https://github.com/openai/codex/issues/67805" rel="noreferrer">原始问题报告 ↗</a></p>
+</section></main>
+<footer class="wrap"><span>独立开源工具，与 OpenAI 无隶属关系</span><a href="https://github.com/tryu-ai/rollout-weight/blob/main/LICENSE" rel="noreferrer">Apache 2.0 ↗</a></footer>
+<dialog id="review" aria-labelledby="reviewTitle">
+<div class="line"><h2 id="reviewTitle">分享前先检查</h2><button class="bare" id="close" type="button">关闭</button></div>
+<p>只含固定标签和统计数字。文件大小、分布和次数也可能暴露使用习惯，请先确认允许公开。这里不会自动发布。</p>
+<canvas id="card" width="1440" height="900" role="img" aria-label="统计卡片，图中数值见本页结果和下方文字摘要"></canvas>
+<div id="shareactions"><button class="dark" id="png" type="button">保存图片</button><button id="copy" type="button" class="quiet">复制文字摘要</button></div>
+<details id="reviewText"><summary>预览文字摘要</summary><pre id="report"></pre></details>
+<p id="message" role="status"></p>
+</dialog>
+<script id="worker-source" type="text/plain">const ZSTD_MODULE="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ES0AADoAACARQQFqIREgC0EBaiILIBNJDQAMAgsLAkACQCACQWBLDQAgE0FgaiIVIAtJDQAgESkAACEYIAtBCGogEUEIaikAADcAACALIBg3AAACQCAVIAtrIhdBEUkNACARQSBqIQ8gC0EQaiECA0AgD0FwaiIUKQAAIRggAkEIaiAUQQhqKQAANwAAIAIgGDcAACAPKQAAIRggAkEYaiAPQQhqKQAANwAAIAIgGDcAECAPQSBqIQ8gAkEgaiICIBVJDQALCyARIBdqIQIMAQsgCyEVIBEhAiAKQQFIDQELIBAgC2ohDwJAAkAgCyAKaiAVayIUQQdxIhANACAVIQsMAQsgFSELA0AgCyACLQAAOgAAIAtBAWohCyACQQFqIQIgEEF/aiIQDQALCyAVIA9rIBFqQXhLDQAgFSAUaiEQA0AgCyACLQAAOgAAIAsgAi0AAToAASALIAItAAI6AAIgCyACLQADOgADIAsgAi0ABDoABCALIAItAAU6AAUgCyACLQAGOgAGIAsgAi0ABzoAByACQQhqIQIgC0EIaiILIBBHDQALCyADIAprIQMLIABBADYChOwBIAcgAEGI7AFqIgI2AmwgAEGI7AVqIQogByADNgJwIAcgBDYCdCAHIAg2AngCQAJAAkAgA0GAgARKDQAgEyADIARqIg9qIAlBYGpLDQAgCSATayAPQSBqTw0BCyAHQRhqQQhqIAdB8ABqQQhqKAIANgIAIAcgBykDcDcDGCATIAkgB0EYaiAHQewAaiAKIA4gDSAMEKKAgIAAIQ8MAQsgAiADaiEQIBMgA2ohCyACKQAAIRggE0EIaiACQQhqKQAANwAAIBMgGDcAAAJAIANBEUkNACAAKQCY7AEhGCATQRhqIABBoOwBaikAADcAACATIBg3ABAgA0FwakERSQ0AIABBuOwBaiECIBNBIGohAwNAIAJBcGoiESkAACEYIANBCGogEUEIaikAADcAACADIBg3AAAgAikAACEYIANBGGogAkEIaikAADcAACADIBg3ABAgAkEgaiECIANBIGoiAyALSQ0ACwsgCyAIayEDIAcgEDYCbAJAIAggCyAOa00NAAJAIAggCyANa00NAEFsIQ8MBwsCQCAMIAMgDmsiA2oiAiAEaiAMSw0AIAsgAiAE/AoAAAwCCyALIAJBACADa/wKAAAgByADIARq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ADcAACADIBg3ABAgAkEgaiECIANBIGoiAyAISQ0ADAILCwJAAkAgEEEHSw0AIAQgAy0AADoAACAEIAMtAAE6AAEgBCADLQACOgACIAQgAy0AAzoAAyAEIAMgEEECdCICQYCTwIAAaigCAGoiAygAADYABCADIAJBoJPAgABqKAIAayEDDAELIAQgAykAADcAAAsgBygCdCIFQQlJDQAgBCAFaiEQAkAgBEEIaiICIANBCGoiCGtBD0oNAANAIAIgCCkAADcAACAIQQhqIQggAkEIaiICIBBJDQAMAgsLIAgpAAAhGCACQQhqIAhBCGopAAA3AAAgAiAYNwAAIAVBeGpBEUkNACADQShqIQIgBEEYaiEDA0AgAkFwaiIEKQAAIRggA0EIaiAEQQhqKQAANwAAIAMgGDcAACACKQAAIRggA0EYaiACQQhqKQAANwAAIAMgGDcAECACQSBqIQIgA0EgaiIDIBBJDQALCyAPQYh/Sw0FIAsgD2ohCyATQX9qIhMNAAwCCwsgAkFgaiEQIAcgAzYCcCAHIAQ2AnQgByAINgJ4AkACQAJAIAIgCksNACALIAMgBGoiD2ogEEsNACAJIAtrIA9BIGpPDQELIAdBKGpBCGogB0HwAGpBCGooAgA2AgAgByAHKQNwNwMoIAsgCSAQIAdBKGogB0HsAGogCiAOIA0gDBCjgICAACEPDAELIAsgA2ohECARKQAAIRggC0EIaiARQQhqKQAANwAAIAsgGDcAAAJAIANBEUkNACARKQAQIRggC0EYaiARQRhqKQAANwAAIAsgGDcAECADQXBqQRFJDQAgEUEwaiERIAtBIGohAwNAIBFBcGoiEykAACEYIANBCGogE0EIaikAADcAACADIBg3AAAgESkAACEYIANBGGogEUEIaikAADcAACADIBg3ABAgEUEgaiERIANBIGoiAyAQSQ0ACwsgECAIayEDIAcgAjYCbAJAIAggECAOa00NAAJAIAggECANa00NAEFsIQ8MBgsCQCAMIAMgDmsiA2oiAiAEaiAMSw0AIBAgAiAE/AoAAAwCCyAQIAJBACADa/wKAAAgByADIARqIgQ2AnQgECADayEQIA4hAwsCQCAIQRBJDQAgAykAACEYIBBBCGogA0EIaikAADcAACAQIBg3AAAgBEERSQ0BIBAgBGohCCADQSBqIQIgEEEQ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";
+/* SPDX-License-Identifier: Apache-2.0
+   The reader deliberately has no filesystem or network access.
+   Input: Uint8Array chunks. Output: fixed labels, counters and bounded bins. */
+"use strict";
+const RolloutWeight = (() => {
+  const BLOCK = 128 * 1024,
+    SLICE = 1024 * 1024;
+  const KEYS = new Set(["payload", "type", "images", "image_url", "replacement_history"]);
+  const TYPES = new Set([
+    "session_meta",
+    "turn_context",
+    "token_usage_record",
+    "response_item",
+    "event_msg",
+    "compacted",
+    "retained_context",
+    "dynamic_tools_updated",
+    "inter_agent_communication",
+    "inter_agent_communication_metadata",
+    "world_state",
+    "security_risk_score",
+    "realtime_item",
+  ]);
+  const OUTPUTS = new Set([
+    "function_call_output",
+    "custom_tool_call_output",
+    "tool_search_output",
+    "local_shell_call_output",
+    "computer_call_output",
+  ]);
+  const MAX_IMAGES = 300000,
+    MAX_LINE_IMAGES = 50000,
+    MAX_DEPTH = 256,
+    MAX_BYTES = 64 * 1024 ** 3;
+  const isB64 = new Uint8Array(256);
+  for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+    isB64[c.charCodeAt(0)] = 1;
+  function failure(code) {
+    const e = new Error(code);
+    e.kind = code;
+    throw e;
+  }
+  const blank = () => ({ count: 0, bytes: 0 });
+  const bin = () => ({ lines: 0, bytes: 0, checkpoint: 0, first: 0, repeat: 0 });
+  const createReport = () => ({
+    format: "rollout-weight/1",
+    bytes: 0,
+    lines: 0,
+    largest: 0,
+    known: 0,
+    groups: {
+      checkpoint: blank(),
+      tools: blank(),
+      responses: blank(),
+      events: blank(),
+      state: blank(),
+      other: blank(),
+      invalid: blank(),
+      empty: blank(),
+    },
+    images: {
+      count: 0,
+      unique: 0,
+      bytes: 0,
+      repeats: 0,
+      repeatBytes: 0,
+      history: 0,
+      historyBytes: 0,
+      repeatHistory: 0,
+      repeatHistoryBytes: 0,
+      most: 0,
+      tiedForMost: 0,
+      everyHistory: 0,
+      historyRows: 0,
+      repeatRows: 0,
+      excluded: 0,
+    },
+    bins: [],
+    linesPerBin: 1,
+  });
+  function putBin(out, bytes, checkpoint, first, repeat) {
+    const bins = out.bins;
+    if (!bins.length || bins[bins.length - 1].lines === out.linesPerBin) {
+      if (bins.length === 64) {
+        for (let i = 0; i < 32; i++) {
+          const a = bins[2 * i],
+            b = bins[2 * i + 1];
+          for (const k in a) a[k] += b[k];
+          bins[i] = a;
+        }
+        out.linesPerBin *= 2;
+        bins.length = 32;
+      }
+      bins.push(bin());
+    }
+    const v = bins[bins.length - 1];
+    v.lines++;
+    v.bytes += bytes;
+    v.first += first;
+    v.repeat += repeat;
+    if (checkpoint) v.checkpoint++;
+  }
+  function category(line) {
+    if (line.bad) return "invalid";
+    if (!line.started) return "empty";
+    if (!line.payload || !TYPES.has(line.type)) return "other";
+    switch (line.type) {
+      case "compacted":
+        return "checkpoint";
+      case "response_item":
+        return OUTPUTS.has(line.subtype) ? "tools" : "responses";
+      case "event_msg":
+        return "events";
+      default:
+        return "state";
+    }
+  }
+  function collect(out, line, seen) {
+    const kind = category(line),
+      c = out.groups[kind],
+      m = out.images;
+    c.bytes += line.bytes;
+    c.count++;
+    out.bytes += line.bytes;
+    out.lines++;
+    out.largest = Math.max(out.largest, line.bytes);
+    let first = 0,
+      repeat = 0;
+    if (!["other", "invalid", "empty"].includes(kind)) {
+      out.known++;
+      m.excluded += line.excluded;
+      for (const img of line.images) {
+        if (++m.count > MAX_IMAGES) failure("limit");
+        const key = img.n + "|" + img.parts.join("");
+        let entry = seen.get(key);
+        if (!entry) {
+          entry = { n: 0, lastHistory: 0, rows: 0 };
+          seen.set(key, entry);
+        }
+        const copies = ++entry.n;
+        const history = kind === "checkpoint" && img.inside;
+        // A single checkpoint may contain the same payload more than once.
+        if (history && entry.lastHistory !== out.lines) {
+          entry.lastHistory = out.lines;
+          entry.rows++;
+        }
+        m.bytes += img.n;
+        m.most = Math.max(m.most, copies);
+        if (history) {
+          m.history++;
+          m.historyBytes += img.n;
+        }
+        if (copies > 1) {
+          repeat += img.n;
+          m.repeatBytes += img.n;
+          m.repeats++;
+          if (history) {
+            m.repeatHistory++;
+            m.repeatHistoryBytes += img.n;
+          }
+        } else {
+          first += img.n;
+          m.unique++;
+        }
+      }
+    }
+    if (repeat) m.repeatRows++;
+    if (kind === "checkpoint" && line.images.some((i) => i.inside)) m.historyRows++;
+    putBin(out, line.bytes, kind === "checkpoint", first, repeat);
+  }
+
+  // Whole-file identity isn't required. For a single payload, compare its length
+  // and the ordered SHA-256 digests of fixed-size blocks, ignoring chunk splits.
+  // Only bytes inside matching JSON strings reach Web Crypto. Never decode pixels.
+  class Fingerprints {
+    constructor() {
+      this.scratch = new Uint8Array(BLOCK);
+      this.pending = [];
+      this.bytes = 0;
+    }
+    begin(inside) {
+      this.payload = { n: 0, inside, parts: [] };
+      this.pad = 0;
+      this.at = 0;
+      this.invalid = false;
+    }
+    push(c) {
+      if (this.invalid) return;
+      if (c === 61) {
+        if (++this.pad > 2) this.invalid = true;
+      } else if (!isB64[c] || this.pad) this.invalid = true;
+      if (!this.invalid) {
+        this.scratch[this.at++] = c;
+        this.payload.n++;
+        if (this.at === BLOCK) this.schedule();
+      }
+    }
+    schedule() {
+      const buf = this.scratch.subarray(0, this.at);
+      const list = this.payload.parts,
+        i = list.push("") - 1;
+      if (!globalThis.crypto?.subtle) failure("crypto");
+      // digest() takes a copy of the selected view before returning.
+      const job = globalThis.crypto.subtle.digest("SHA-256", buf).then((d) => {
+        const view = new DataView(d);
+        let key = "";
+        for (let n = 0; n < 32; n += 4) key += view.getUint32(n).toString(16).padStart(8, "0");
+        list[i] = key;
+      });
+      this.pending.push(job);
+      this.bytes += this.at;
+      this.at = 0;
+    }
+    finish() {
+      const n = this.payload.n;
+      const valid = !this.invalid && n > 0 && n % 4 !== 1 && (!this.pad || n % 4 === 0);
+      if (valid && this.at) this.schedule();
+      const p = valid ? this.payload : null;
+      this.payload = null;
+      return p;
+    }
+    async settle() {
+      const batch = this.pending;
+      this.pending = [];
+      this.bytes = 0;
+      if (batch.length) await Promise.all(batch);
+    }
+    clear() {
+      this.scratch.fill(0);
+      this.payload = null;
+    }
+  }
+  // Object states: first/key, colon, value, after. Array: first/value, after.
+  // At most a short, bounded prefix of keys, type names and URI headers is examined.
+  const newLine = () => ({
+    bytes: 0,
+    bad: false,
+    started: false,
+    done: false,
+    type: "",
+    subtype: "",
+    payload: false,
+    images: [],
+    excluded: 0,
+  });
+  const white = (c) => c === 32 || c === 9 || c === 13;
+  const digit = (c) => c >= 48 && c <= 57;
+  function numberStep(st, c) {
+    if (digit(c)) {
+      if (st === 0) return c === 48 ? 1 : 2;
+      if (st === 2) return 2;
+      if (st === 3 || st === 4) return 4;
+      if (st === 5 || st === 6 || st === 7) return 7;
+    }
+    if ((st === 1 || st === 2) && c === 46) return 3;
+    if ((st === 1 || st === 2 || st === 4) && (c === 101 || c === 69)) return 5;
+    if (st === 5 && (c === 43 || c === 45)) return 6;
+    return -1;
+  }
+  const numberOK = (s) => s === 1 || s === 2 || s === 4 || s === 7;
+  const S = 34,
+    U = 92;
+  class Reader {
+    constructor() {
+      this.f = new Fingerprints();
+      this.stack = [];
+      this.mode = 0;
+      this.row = newLine();
+      this.report = createReport();
+      this.seen = new Map();
+      this.queue = [];
+      this.offset = 0;
+      this.bom = 0;
+    }
+    malformed() {
+      this.row.bad = true;
+    }
+    startString(kind, inside) {
+      this.kind = kind;
+      this.inside = inside;
+      this.mode = 1;
+      this.text = "";
+      this.escape = 0;
+      this.utf = 0;
+      this.image = false;
+      this.unicode = 0;
+    }
+    capture(c) {
+      if (this.image) {
+        this.f.push(c);
+        return;
+      }
+      if (!this.kind || this.kind === 5) return;
+      if (c > 127 || this.text.length >= 96) {
+        this.kind = this.kind === 1 ? 5 : 0;
+        this.text = "";
+        return;
+      }
+      this.text += String.fromCharCode(c);
+      if (this.kind === 4) {
+        if (this.text.length === 5 && this.text.toLowerCase() !== "data:") {
+          this.kind = 0;
+          return;
+        }
+        if (c === 44) {
+          if (/^data:image\/[a-z0-9.+-]+;base64,$/i.test(this.text)) {
+            this.f.begin(this.inside);
+            this.image = true;
+          } else {
+            if (/^data:image\//i.test(this.text)) this.row.excluded++;
+            this.kind = 0;
+          }
+        }
+      }
+    }
+    endString() {
+      const value = this.text;
+      if (this.image) {
+        const p = this.f.finish();
+        if (p) {
+          if (this.row.images.length === MAX_LINE_IMAGES) failure("limit");
+          this.row.images.push(p);
+        } else this.row.excluded++;
+      } else if (this.kind === 1 || this.kind === 5) {
+        const top = this.stack[this.stack.length - 1];
+        top.key = KEYS.has(value) ? value : "";
+        // Only duplicate tracked keys are rejected; user-defined keys are never retained.
+        if (top.key) {
+          if (top.keys.has(value)) return this.malformed();
+          top.keys.add(value);
+        }
+        top.state = "colon";
+      } else if (this.kind === 2) this.row.type = TYPES.has(value) ? value : "";
+      else if (this.kind === 3) this.row.subtype = OUTPUTS.has(value) ? value : "";
+      else if (this.kind === 4 && /^data:image\//i.test(value)) this.row.excluded++;
+      this.mode = 0;
+      this.text = "";
+    }
+    stringByte(c) {
+      if (this.utf) {
+        if (c < this.lo || c > this.hi) return this.malformed();
+        this.lo = 128;
+        this.hi = 191;
+        this.utf--;
+        return;
+      }
+      if (this.escape === 1) {
+        this.escape = 0;
+        if (c === 117) {
+          this.escape = 5;
+          this.unicode = 0;
+          return;
+        }
+        if (c === U || c === S || c === 47) return this.capture(c);
+        if (c === 98 || c === 102 || c === 110 || c === 114 || c === 116) return this.capture(0);
+        return this.malformed();
+      }
+      if (this.escape) {
+        const v = digit(c) ? c - 48 : c >= 65 && c <= 70 ? c - 55 : c >= 97 && c <= 102 ? c - 87 : -1;
+        if (v < 0) return this.malformed();
+        this.unicode = 16 * this.unicode + v;
+        if (--this.escape === 1) {
+          this.escape = 0;
+          this.capture(this.unicode);
+        }
+        return;
+      }
+      if (c === S) return this.endString();
+      if (c === U) {
+        this.escape = 1;
+        return;
+      }
+      if (c < 32) return this.malformed();
+      if (c >= 128) {
+        if (c < 194 || c > 244) return this.malformed();
+        this.utf = c < 224 ? 1 : c < 240 ? 2 : 3;
+        this.lo = c === 224 ? 160 : c === 240 ? 144 : 128;
+        this.hi = c === 237 ? 159 : c === 244 ? 143 : 191;
+      }
+      this.capture(c);
+    }
+
+    lex(c) {
+      if (this.mode === 1) {
+        this.stringByte(c);
+        return;
+      }
+      if (this.mode === 2) {
+        const n = numberStep(this.num, c);
+        if (n >= 0) {
+          this.num = n;
+          return;
+        }
+        if (!numberOK(this.num)) return this.malformed();
+        this.mode = 0;
+      } else if (this.mode === 3) {
+        if (c !== this.literal.charCodeAt(this.at++)) return this.malformed();
+        if (this.at === this.literal.length) this.mode = 0;
+        return;
+      }
+      if (white(c)) return;
+      const arr = this.stack,
+        depth = arr.length,
+        p = arr[depth - 1],
+        record = this.row;
+      if (!p) {
+        if (record.started) return this.malformed();
+        record.started = true;
+      } else {
+        const end = p.array ? 93 : 125;
+        if (p.state === "first" || p.state === "after") {
+          if (c === end) {
+            arr.pop();
+            return;
+          }
+          if (p.state === "after") {
+            if (c !== 44) return this.malformed();
+            p.state = p.array ? "value" : "key";
+            return;
+          }
+          p.state = p.array ? "value" : "key";
+        }
+        if (p.state === "key") {
+          if (c !== S) return this.malformed();
+          this.startString(1, false);
+          return;
+        }
+        if (p.state === "colon") {
+          if (c !== 58) return this.malformed();
+          p.state = "value";
+          return;
+        }
+        p.state = "after";
+      }
+      const k = p && !p.array ? p.key : "";
+      if (c === 123 || c === 91) {
+        if (depth >= MAX_DEPTH) return this.malformed();
+        const payload = depth === 1 && k === "payload" && c === 123;
+        if (payload) record.payload = true;
+        const inside = !!(p?.inside || (p?.payload && k === "replacement_history" && c === 91));
+        arr.push({
+          array: c === 91,
+          slot: k,
+          payload,
+          inside,
+          inPayload: !!(payload || p?.inPayload),
+          key: "",
+          keys: c === 91 ? null : new Set(),
+          state: "first",
+        });
+        return;
+      }
+      if (c === S) {
+        const image = p?.inPayload && (k === "image_url" || (p.array && p.slot === "images"));
+        return this.startString(
+          image ? 4 : k === "type" && depth === 1 ? 2 : k === "type" && p?.payload ? 3 : 0,
+          !!p?.inside,
+        );
+      }
+      if (c === 45 || digit(c)) {
+        this.mode = 2;
+        this.num = c === 45 ? 0 : c === 48 ? 1 : 2;
+        return;
+      }
+      if (c === 116 || c === 102 || c === 110) {
+        this.mode = 3;
+        this.literal = c === 116 ? "true" : c === 102 ? "false" : "null";
+        this.at = 1;
+        return;
+      }
+      this.malformed();
+    }
+    newline() {
+      const row = this.row;
+      if (this.stack.length || !(this.mode === 0 || (this.mode === 2 && numberOK(this.num))))
+        row.bad = true;
+      if (row.images.length || this.queue.length) this.queue.push(row);
+      else collect(this.report, row, this.seen);
+      this.row = newLine();
+      this.stack.length = 0;
+      this.mode = 0;
+      this.text = "";
+      this.image = false;
+      this.f.payload = null;
+    }
+    async flush() {
+      await this.f.settle();
+      for (const r of this.queue) collect(this.report, r, this.seen);
+      this.queue.length = 0;
+    }
+    async write(buf) {
+      if (!(buf instanceof Uint8Array)) failure("input");
+      if (this.offset + buf.byteLength > MAX_BYTES) failure("limit");
+      for (let from = 0; from < buf.length; from += SLICE) {
+        const until = Math.min(buf.length, from + SLICE);
+        for (let i = from; i < until; i++) {
+          const c = buf[i];
+          this.row.bytes++;
+          if (this.offset < 3 && this.bom === this.offset) {
+            if (c === [239, 187, 191][this.offset]) {
+              this.bom++;
+              this.offset++;
+              continue;
+            }
+            if (this.bom > 0) this.row.bad = true;
+            this.bom = -1;
+          }
+          this.offset++;
+          if (c === 10) {
+            this.newline();
+            if (this.queue.length >= 2048) await this.flush();
+            continue;
+          }
+          if (this.row.bad) continue;
+          if (this.mode === 1 && !this.escape && !this.utf) {
+            // Skip long text and base64 runs without allocating a JS string for the line.
+            let j = i;
+            if (this.image) {
+              let at = this.f.at;
+              const final = Math.min(until, i + BLOCK - at);
+              while (j < final && isB64[buf[j]]) j++;
+              if (j > i) {
+                this.f.scratch.set(buf.subarray(i, j), at);
+                this.f.at += j - i;
+                this.f.payload.n += j - i;
+                if (this.f.pad) this.f.invalid = true;
+                if (this.f.at === BLOCK) this.f.schedule();
+              }
+            } else if (!this.kind) {
+              while (j < until) {
+                const v = buf[j];
+                if (v < 32 || v === S || v === U || v >= 128) break;
+                j++;
+              }
+            }
+            if (j > i) {
+              this.row.bytes += j - i - 1;
+              this.offset += j - i - 1;
+              i = j - 1;
+              continue;
+            }
+          }
+          this.lex(c);
+          if (this.f.pending.length >= 256) await this.flush();
+        }
+        await this.flush();
+      }
+    }
+    async finish() {
+      if (this.bom > 0 && this.bom < 3) this.row.bad = true;
+      if (this.row.bytes) this.newline();
+      await this.flush();
+      const out = this.report;
+      const checkpoints = out.groups.checkpoint.count;
+      for (const v of this.seen.values()) {
+        if (v.n === out.images.most) out.images.tiedForMost++;
+        if (checkpoints && v.rows === checkpoints) out.images.everyHistory++;
+      }
+      this.seen.clear();
+      this.f.clear();
+      if (out.bytes !== this.offset || out.images.bytes > out.bytes) failure("count");
+      return out;
+    }
+  }
+  return Object.freeze({ Reader, BLOCK, SLICE, MAX_BYTES });
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = RolloutWeight;
+
+// SPDX-License-Identifier: Apache-2.0
+// The static WebAssembly module links the BSD-licensed Zstandard decoder.
+// The caller passes an already embedded local module. No import object, no URLs.
+"use strict";
+async function* fileChunks(file) {
+  const cap = 256 * 1024;
+  for (let start = 0; start < file.size; start += cap) {
+    const chunk = new Uint8Array(await file.slice(start, start + cap).arrayBuffer());
+    if (chunk.length !== Math.min(cap, file.size - start)) throw Error("read");
+    yield chunk;
+  }
+}
+async function readZstd(file, reader, progress, moduleBytes) {
+  return readZstdChunks(fileChunks(file), reader, progress, moduleBytes);
+}
+async function readZstdChunks(chunks, reader, progress, moduleBytes) {
+  const wasm = await WebAssembly.instantiate(moduleBytes, {});
+  const core = wasm.instance.exports;
+  const bad = () => {
+    const e = Error("zstd");
+    e.kind = "zstd";
+    throw e;
+  };
+  if (!core.openDecoder()) bad();
+  const cap = core.capacity();
+  const input = new Uint8Array(core.memory.buffer, core.inputPtr(), cap);
+  const output = new Uint8Array(core.memory.buffer, core.outputPtr(), cap);
+  let status = 1,
+    start = 0;
+  for await (const buf of chunks) {
+    if (!(buf instanceof Uint8Array)) bad();
+    for (let i = 0; i < buf.length; i += cap) {
+      const chunk = buf.subarray(i, i + cap);
+      input.set(chunk);
+      let pos = 0;
+      for (;;) {
+        status = core.step(pos, chunk.length);
+        if (status < 0) bad();
+        const end = core.used(),
+          made = core.made();
+        if (end < pos || end > chunk.length || made < 0 || made > cap) bad();
+        if (made) await reader.write(output.subarray(0, made));
+        progress(start + end);
+        if (end === chunk.length && (!status || made < cap)) break;
+        if (end === pos && !made) bad();
+        pos = end;
+      }
+      start += chunk.length;
+    }
+  }
+  if (status !== 0) bad();
+}
+if (typeof module !== "undefined" && module.exports) module.exports = { readZstd, readZstdChunks };
+
+"use strict";
+const { Reader } = RolloutWeight;
+
+function fixture(mode) {
+  // Each of the first two demos uses the same record shapes and field lengths.
+  // Data URLs are test strings, not decodable images.
+  let seq = 0;
+  const images = (count) =>
+    Array.from({ length: count }, (_, index) => {
+      const tag = mode === "fresh" ? seq++ : index;
+      const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+      const token = alphabet[(tag >> 6) % 64] + alphabet[tag % 64];
+      return { type: "input_image", image_url: "data:image/png;base64," + token.repeat(8192) };
+    });
+  const rows = [{ type: "session_meta", payload: {} }];
+  const add = (type, payload) => rows.push({ type, payload });
+  for (let i = 0; i < 8; i++) {
+    add("turn_context", {});
+    add("response_item", {
+      type: "message",
+      role: "user",
+      content: mode === "tools" ? [] : images(1),
+    });
+    add("response_item", {
+      type: "function_call_output",
+      output: "x".repeat(mode === "tools" ? 24576 + (i % 3) * 32768 : 1200),
+    });
+    add("event_msg", { type: "token_count" });
+    add("compacted", {
+      message: "",
+      replacement_history: [
+        { type: "message", role: "user", content: mode === "tools" ? [] : images(2 + i) },
+      ],
+    });
+  }
+  return new Blob(rows.map((r) => JSON.stringify(r) + "\n"));
+}
+
+async function inspect(file) {
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  let codec =
+    head[0] === 31 && head[1] === 139
+      ? "gzip"
+      : head[0] === 40 && head[1] === 181 && head[2] === 47 && head[3] === 253
+        ? "zstd"
+        : "plain";
+  if (codec === "plain" && typeof file.name === "string" && /\.(?:zst|gz)$/i.test(file.name))
+    RolloutWeightError("compressed");
+  const r = new Reader();
+  let last = -1,
+    amount = 0;
+  function progress(value) {
+    const now = performance.now();
+    if (last === -1 || now - last >= 140) {
+      postMessage({ kind: "progress", amount: value, total: file.size });
+      last = now;
+    }
+  }
+  progress(0);
+  if (codec === "plain") {
+    for (let pos = 0; pos < file.size; pos += RolloutWeight.SLICE) {
+      const slice = new Uint8Array(await file.slice(pos, pos + RolloutWeight.SLICE).arrayBuffer());
+      if (slice.length !== Math.min(file.size - pos, RolloutWeight.SLICE))
+        RolloutWeightError("changed");
+      await r.write(slice);
+      progress(pos + slice.length);
+    }
+  } else if (codec === "zstd") {
+    try {
+      const bytes = Uint8Array.from(atob(ZSTD_MODULE), (c) => c.charCodeAt(0));
+      await readZstd(file, r, progress, bytes);
+    } catch (e) {
+      if (e.kind) throw e;
+      RolloutWeightError("zstd");
+    }
+  } else {
+    let decoder;
+    try {
+      decoder = new DecompressionStream(codec);
+    } catch {
+      RolloutWeightError(codec);
+    }
+    const size = new TransformStream({
+      transform(c, controller) {
+        amount += c.length;
+        controller.enqueue(c);
+      },
+    });
+    const reader = file.stream().pipeThrough(size).pipeThrough(decoder).getReader();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      await r.write(value);
+      progress(amount);
+    }
+  }
+  const data = await r.finish();
+  if (!data.known) RolloutWeightError("unknown");
+  postMessage({ kind: "ok", data, codec, size: file.size });
+}
+function RolloutWeightError(kind) {
+  const e = Error(kind);
+  e.kind = kind;
+  throw e;
+}
+self.onmessage = async (e) => {
+  try {
+    const { file, mode } = e.data;
+    await inspect(file || fixture(mode));
+  } catch (error) {
+    const codes = ["crypto", "limit", "compressed", "changed", "unknown", "zstd", "gzip", "count"];
+    postMessage({ kind: "fail", code: codes.includes(error.kind) ? error.kind : "read" });
+  }
+};
+</script>
+<script>
+"use strict";
+const labels={"main":"重复图片编码占整个文件","demo":"合成示例","busy":"正在本机读取","names":{"echo":"图片重复","fresh":"张张不同","tools":"工具输出多","file":"本机文件"},"facts":["内嵌图片次数","不同编码","重复次数","压缩记录"],"groups":{"checkpoint":"压缩记录","tools":"工具返回","responses":"其余响应项","events":"事件","state":"状态与上下文","other":"未识别记录","invalid":"格式异常","empty":"空行"},"errors":{"read":"读取失败。请检查文件是否完整，必要时使用命令行版。","one":"每次只选一份日志。","crypto":"需要 SHA-256。请通过 HTTPS 或离线版打开。","limit":"文件或图片数量超出限制。详见下方说明。","compressed":"压缩格式不符或文件不完整。","unknown":"未识别出支持的 Codex 会话记录。请核对文件类型。","gzip":"浏览器不支持 Gzip。可使用命令行版。","zstd":"无法读取 Zstd。请检查文件是否完整、窗口是否超过 32 MiB、浏览器是否支持 WebAssembly，或尝试命令行版。","changed":"读取时文件可能有变化，请使用已停止写入的文件。","worker":"无法启动本机读取线程。可在新版浏览器中打开，或使用命令行版。","count":"统计校验未通过，已丢弃结果。"}};
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+function formatReport(d, lang) {
+  const z = lang === "zh",
+    m = d.images,
+    g = d.groups;
+  const mib = (x) => (x === 0 ? "0" : x < 10486 ? "<0.01" : (x / 1048576).toFixed(2));
+  const ratio = m.unique ? (m.count / m.unique).toFixed(2) + "×" : "—";
+  return [
+    "Rollout Weight · v1 · " + (z ? "本地扫描，未上传文件" : "local scan, no file upload"),
+    z
+      ? `逻辑大小 ${mib(d.bytes)} MiB，${d.lines} 行，识别 ${d.known} 行，格式异常 ${g.invalid.count} 行`
+      : `Logical ${mib(d.bytes)} MiB · ${d.lines} lines · ${d.known} recognized · ${g.invalid.count} malformed`,
+    z
+      ? `压缩记录 ${g.checkpoint.count} 条，共 ${mib(g.checkpoint.bytes)} MiB。最长一行 ${mib(d.largest)} MiB`
+      : `Checkpoints ${g.checkpoint.count} · ${mib(g.checkpoint.bytes)} MiB · largest line ${mib(d.largest)} MiB`,
+    z
+      ? `内嵌图片载荷 ${m.count} 次，${m.unique} 种，重复 ${m.repeats} 次，平均 ${ratio}，最多 ${m.most} 次`
+      : `Inline payloads ${m.count} · distinct ${m.unique} · repeats ${m.repeats} · mean ${ratio} · max ${m.most}`,
+    z
+      ? `图片编码 ${mib(m.bytes)} MiB，重复 ${mib(m.repeatBytes)} MiB，其中替换历史占 ${mib(m.repeatHistoryBytes)} MiB`
+      : `Encoded images ${mib(m.bytes)} MiB · repeated ${mib(m.repeatBytes)} MiB · of which in replacement history ${mib(m.repeatHistoryBytes)} MiB`,
+    z
+      ? `达到最高出现次数的编码 ${m.tiedForMost} 种。替换历史中有图片的压缩记录 ${m.historyRows} 条`
+      : `Payloads at max frequency ${m.tiedForMost} · checkpoints with inline images in replacement history ${m.historyRows}`,
+    z
+      ? `未识别或空行 ${g.other.count + g.empty.count} 行。跳过的可疑图片字段 ${m.excluded} 个。`
+      : `Unknown or blank ${g.other.count + g.empty.count} · excluded image candidates ${m.excluded}.`,
+    z
+      ? "仅统计受支持字段内的编码。重复量不能推算请求、计费、可释放空间或故障原因。"
+      : "Supported fields only. Repetition does not establish requests, charges, recoverable space or a cause.",
+  ].join("\n");
+}
+if (typeof module !== "undefined" && module.exports) module.exports = { formatReport };
+
+const by = (id) => document.getElementById(id);
+const zh = document.documentElement.lang.startsWith("zh");
+const tr = (z, e) => (zh ? z : e);
+const num = (n) => n.toLocaleString("en-US");
+function bytes(n) {
+  const k = n ? Math.min(4, Math.floor(Math.log(n) / Math.log(1024))) : 0;
+  return (n / 1024 ** k).toFixed(k ? 2 : 0) + " " + ["B", "KiB", "MiB", "GiB", "TiB"][k];
+}
+function pct(n, total) {
+  if (!total || !n) return "0%";
+  const p = (100 * n) / total;
+  if (p < 0.05) return "<0.1%";
+  if (p > 99.95 && n < total) return ">99.9%";
+  return p.toFixed(1) + "%";
+}
+function node(tag, text, style) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (style) el.className = style;
+  return el;
+}
+const actions = Array.from(document.querySelectorAll(".scenario"));
+let worker = null,
+  url = "",
+  last = null,
+  active = -1;
+function stop() {
+  if (worker) {
+    worker.terminate();
+    worker = null;
+  }
+  if (url) {
+    URL.revokeObjectURL(url);
+    url = "";
+  }
+  by("reading").hidden = true;
+  by("select").hidden = false;
+  by("pick").value = "";
+}
+function reset() {
+  stop();
+  last = null;
+  by("output").hidden = true;
+  by("clear").hidden = true;
+  by("failure").hidden = true;
+  by("failure").textContent = "";
+  by("review").close();
+  by("report").textContent = "";
+  for (const id of [
+    "graph",
+    "facts",
+    "groups",
+    "weight",
+    "tag",
+    "ratio",
+    "heading",
+    "extent",
+    "finding",
+    "caution",
+    "limits",
+    "detail",
+    "status",
+    "history",
+  ])
+    by(id).replaceChildren();
+  const c = by("card");
+  c.getContext("2d").clearRect(0, 0, c.width, c.height);
+  for (const action of actions) action.setAttribute("aria-pressed", "false");
+}
+function fail(code) {
+  reset();
+  by("failure").hidden = false;
+  by("failure").textContent = labels.errors[code] || labels.errors.read;
+  by("status").textContent = by("failure").textContent;
+}
+function begin(mode, file) {
+  reset();
+  if (file && !file.size) return fail("unknown");
+  if (file && file.size > 64 * 1024 ** 3) return fail("limit");
+  const source = by("worker-source").textContent;
+  try {
+    url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    const job = new Worker(url);
+    worker = job;
+    by("select").hidden = true;
+    by("reading").hidden = false;
+    const progress = document.querySelector("progress");
+    progress.value = 0;
+    by("amount").textContent = "0%";
+    by("status").textContent = labels.busy;
+    job.onerror = (e) => {
+      e.preventDefault();
+      if (worker === job) fail("worker");
+    };
+    job.onmessage = (e) => {
+      if (worker !== job) return;
+      const x = e.data;
+      if (x.kind === "fail") return fail(x.code);
+      if (x.kind === "progress") {
+        progress.value = Math.min(99, Math.floor((100 * x.amount) / x.total));
+        by("amount").textContent = tr("正在读取 ", "Reading ") + progress.value + "%";
+        return;
+      }
+      if (x.kind !== "ok") return fail("read");
+      stop();
+      last = { data: x.data, mode, codec: x.codec, size: x.size };
+      render(last);
+    };
+    job.postMessage({ mode, file });
+  } catch {
+    fail("worker");
+  }
+}
+function explain(d, mode) {
+  const m = d.images,
+    g = d.groups;
+  let heading, finding;
+  if (mode === "echo" || mode === "fresh") {
+    heading = tr(
+      "同样大，重复量相差 " + bytes(43 * 16384),
+      "Same size. " + bytes(43 * 16384) + " apart in repeats.",
+    );
+    finding = tr(
+      "切换前两个样例。两份文件都有 52 次图片载荷，连文件大小也一样。一份只用了 9 种内容，另一份用了 52 种。",
+      "Switch between the first two demos. Both have 52 inline payloads and the same file size. One has 9 distinct payloads. The other has 52.",
+    );
+  } else if (m.repeatBytes > 0) {
+    heading = tr(
+      "重复的编码有 " + pct(m.repeatHistoryBytes, m.repeatBytes) + " 出现在替换历史里",
+      pct(m.repeatHistoryBytes, m.repeatBytes) + " of repeat bytes are in replacement history",
+    );
+    finding = tr(
+      "这里按文件顺序认定首次出现。有 " +
+        num(m.repeatRows) +
+        " 行包含重复图片编码。用下表核实占空间最多的是哪类记录，不能据此推断它被发送了几次。",
+      "First occurrence follows file order. Repeated payloads occur in " +
+        num(m.repeatRows) +
+        " lines. Use the table to see which records account for the bytes. Disk copies cannot tell you what was sent.",
+    );
+  } else if (m.count > 0) {
+    heading = tr("在可识别的图片编码里，未发现重复", "No matching repeats among recognized payloads");
+    finding = tr(
+      "相同画面经过缩放或重新编码后可能不同。再检查工具返回和压缩记录各占多少。",
+      "Resizing or re-encoding can give the same scene a new payload. Check the relative size of tool outputs and checkpoints below.",
+    );
+  } else {
+    const leader = ranked(d)[0][0];
+    heading = tr(
+      "最多的是" + labels.groups[leader],
+      labels.groups[leader] + " account for the most bytes",
+    );
+    finding = tr(
+      "没有读到支持格式的内嵌图片。只写文件引用、图片在别处保存、换了记录格式，都可能得到这个结果。",
+      "No supported inline images were found. File references, externally stored media and other log formats can all produce this result.",
+    );
+  }
+  by("heading").textContent = heading;
+  by("finding").textContent = finding;
+  by("caution").hidden = !(g.invalid.count || g.other.count || m.excluded);
+  by("caution").textContent = tr(
+    `另有 ${num(g.invalid.count)} 行格式异常、${num(g.other.count)} 行未识别和 ${num(m.excluded)} 个被略过的候选载荷。检查是否仍在写入或版本不兼容。`,
+    `${num(g.invalid.count)} malformed lines, ${num(g.other.count)} unknown lines and ${num(m.excluded)} excluded candidates. Check for an active writer or a format change.`,
+  );
+}
+function gcount(d) {
+  return d.groups.checkpoint.count;
+}
+function ranked(d) {
+  return Object.entries(d.groups).sort((a, b) => b[1].bytes - a[1].bytes);
+}
+function render({ data: d, mode, codec, size }) {
+  const file = mode === "file";
+  for (const a of actions) a.setAttribute("aria-pressed", String(a.dataset.case === mode));
+  by("clear").hidden = !file;
+  by("output").hidden = false;
+  const m = d.images,
+    ext = file ? (codec === "plain" ? "JSONL" : codec === "gzip" ? "GZIP" : "ZSTD") : labels.demo;
+  by("tag").textContent = ext + "  /  " + labels.names[mode];
+  by("weight").textContent =
+    (codec === "plain" ? "" : bytes(size) + tr(" 文件 → 解压后 ", " file → logical ")) +
+    bytes(d.bytes) +
+    tr("   ·   " + num(d.lines) + " 行", "   ·   " + num(d.lines) + " lines");
+  by("ratio").textContent = pct(m.repeatBytes, d.bytes);
+  by("extent").textContent =
+    bytes(m.repeatBytes) + tr(" / 解析后共 ", " / ") + bytes(d.bytes) + tr("", " logical");
+  by("facts").replaceChildren(
+    ...[m.count, m.unique, m.repeats, d.groups.checkpoint.count].map((value, i) => {
+      const block = node("div");
+      block.append(node("b", num(value)), node("span", labels.facts[i]));
+      return block;
+    }),
+  );
+  draw(d);
+  explain(d, mode);
+  by("groups").replaceChildren(
+    ...ranked(d)
+      .filter(([, v]) => v.count)
+      .map(([type, v]) => {
+        const r = node("tr"),
+          name = node("th", labels.groups[type]);
+        name.scope = "row";
+        const range = node("td", pct(v.bytes, d.bytes)),
+          bar = node("i");
+        bar.style.width = (100 * v.bytes) / d.bytes + "%";
+        range.append(bar);
+        r.append(name, node("td", num(v.count)), node("td", bytes(v.bytes)), range);
+        return r;
+      }),
+  );
+  by("limits").textContent = tr(
+    `最长一行 ${bytes(d.largest)}。所有图片编码共 ${bytes(m.bytes)}，其中重复 ${bytes(m.repeatBytes)}，重复中属于替换历史的部分为 ${bytes(m.repeatHistoryBytes)}。`,
+    `Largest line ${bytes(d.largest)}. Encoded image data ${bytes(m.bytes)}. Of ${bytes(m.repeatBytes)} repeated, ${bytes(m.repeatHistoryBytes)} are in replacement history.`,
+  );
+  const most = tr(
+    `共有 ${num(m.tiedForMost)} 种编码达到最高频次，每种出现 ${num(m.most)} 次。`,
+    `${num(m.tiedForMost)} distinct payloads reach the maximum frequency of ${num(m.most)} each. `,
+  );
+  const all = tr(
+    `${num(gcount(d))} 条压缩记录中，有 ${num(m.historyRows)} 条在替换历史中包含内嵌图片。每条压缩记录的替换历史里都出现的编码有 ${num(m.everyHistory)} 种。`,
+    `${num(m.historyRows)} of ${num(gcount(d))} checkpoints contain inline images in replacement history. Payloads present in the replacement history of every checkpoint: ${num(m.everyHistory)}.`,
+  );
+  by("history").textContent = m.repeats ? most + (gcount(d) ? all : "") : "";
+  by("status").textContent =
+    by("tag").textContent + " · " + by("ratio").textContent + " " + labels.main;
+}
+function caption(d, k) {
+  const s = k * d.linesPerBin + 1,
+    b = d.bins[k],
+    e = s + b.lines - 1;
+  const id = num(s) + (s === e ? "" : "–" + num(e));
+  return tr(
+    `第 ${id} 行 · 共 ${bytes(b.bytes)} · 重复 ${bytes(b.repeat)} · 压缩 ${b.checkpoint} 条`,
+    `Lines ${id} · ${bytes(b.bytes)} · ${bytes(b.repeat)} repeated · ${b.checkpoint} checkpoints`,
+  );
+}
+function draw(d) {
+  const data = d.bins,
+    big = Math.max(...data.map((b) => b.bytes));
+  const graph = by("graph");
+  active = -1;
+  function focus(i) {
+    if (active !== -1) {
+      graph.children[active].classList.remove("on");
+      graph.children[active].tabIndex = -1;
+    }
+    graph.children[i].classList.add("on");
+    graph.children[i].tabIndex = 0;
+    active = i;
+    by("detail").textContent = caption(d, i);
+  }
+  const columns = data.map((b, i) => {
+    const bt = node("button", undefined, "column" + (b.checkpoint ? " cpt" : ""));
+    bt.type = "button";
+    bt.tabIndex = -1;
+    bt.setAttribute("aria-label", caption(d, i));
+    [b.repeat, b.first, b.bytes - b.first - b.repeat].forEach((v, n) => {
+      const bar = node("i", undefined, ["orange", "mint", "slate"][n]);
+      bar.style.height = (100 * v) / big + "%";
+      bt.append(bar);
+    });
+    bt.onpointerenter = () => {
+      if (!graph.contains(document.activeElement)) focus(i);
+    };
+    bt.onclick = bt.onfocus = () => focus(i);
+    bt.onkeydown = (e) => {
+      const j = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: data.length - 1 }[e.key];
+      if (typeof j === "number") {
+        e.preventDefault();
+        graph.children[Math.max(0, Math.min(data.length - 1, j))].focus();
+      }
+    };
+    return bt;
+  });
+  graph.replaceChildren(...columns);
+  focus(data.findIndex((b) => b.bytes === big));
+}
+
+// The graphic is redrawn from numbers and a fixed label set. Never render the page
+// or the file as a screenshot; even filenames and digest values are out of scope.
+function postcard({ data: d, mode }) {
+  const c = by("card"),
+    g = c.getContext("2d");
+  const white = "#fbfbf0",
+    gray = "#c8dfda",
+    mint = "#88e0bf",
+    orange = "#ff834f",
+    slate = "#648086";
+  const m = d.images,
+    p = pct(m.repeatBytes, d.bytes);
+  const fill = (x, y, w, h, col) => {
+    g.fillStyle = col;
+    g.fillRect(x, y, w, h);
+  };
+  function label(s, x, y, px, weight, col, max, align = "left") {
+    const set = () => {
+      g.font =
+        weight +
+        " " +
+        px +
+        'px "Helvetica Neue",Arial,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif';
+    };
+    set();
+    const width = g.measureText(s).width;
+    if (width > max) {
+      px = Math.floor((px * max) / width);
+      set();
+    }
+    g.textAlign = align;
+    g.textBaseline = "alphabetic";
+    g.fillStyle = col;
+    g.fillText(s, x, y, max);
+  }
+  function mark(x, y) {
+    for (let i = 2; i >= 0; i--) {
+      g.fillStyle = [orange, mint, white][i];
+      g.beginPath();
+      for (const [a, b] of [
+        [0, 14],
+        [31, 0],
+        [62, 14],
+        [31, 28],
+      ])
+        g.lineTo(x + a, y + b + 14 * i);
+      g.closePath();
+      g.fill();
+    }
+  }
+  fill(0, 0, c.width, c.height, "#102328");
+  mark(62, 51);
+  label("Rollout Weight", 143, 93, 41, 700, white, 440);
+  const example = mode !== "file";
+  label(
+    example
+      ? labels.demo + "   /   " + labels.names[mode]
+      : tr("本地统计   /   CODEX", "LOCAL STATISTICS   /   CODEX"),
+    1376,
+    91,
+    29,
+    650,
+    mint,
+    680,
+    "right",
+  );
+  fill(64, 145, 1312, 2, "#3c5559");
+  label(p, 55, 352, 159, 700, orange, 515);
+  label(labels.main, 64, 427, 35, 650, white, 506);
+  label(bytes(m.repeatBytes) + "  /  " + bytes(d.bytes), 64, 489, 32, 510, gray, 500);
+  const x = 608,
+    y = 246,
+    w = 766,
+    h = 234;
+  const colors = [orange, mint, slate];
+  const names = zh ? ["重复编码", "首次编码", "其余字节"] : ["Repeated", "First seen", "Other bytes"];
+  for (let i = 0; i < 3; i++) {
+    const px = x + (i * w) / 3;
+    fill(px, 193, 19, 19, colors[i]);
+    label(names[i], px + 34, 212, 25, 600, white, w / 3 - 42);
+  }
+  for (let k = 0; k < 4; k++) fill(x, y + (h * k) / 3, w, 2, "#334f51");
+  const big = Math.max(...d.bins.map((b) => b.bytes)),
+    step = w / d.bins.length;
+  d.bins.forEach((b, i) => {
+    let edge = y + h;
+    const start = x + i * step + Math.min(step * 0.12, 4),
+      width = Math.max(1, step - 2 * Math.min(step * 0.12, 4));
+    [b.bytes - b.first - b.repeat, b.first, b.repeat].forEach((v, k) => {
+      const rise = (h * v) / big;
+      fill(start, edge - rise, width, rise, colors[2 - k]);
+      edge -= rise;
+    });
+    if (b.checkpoint) {
+      g.fillStyle = white;
+      g.beginPath();
+      g.arc(x + (i + 0.5) * step, y + h + 15, 3, 0, 2 * Math.PI);
+      g.fill();
+    }
+  });
+  label(tr("文件起点", "Start of file"), x, 536, 23, 510, gray, 220);
+  label(tr("●  压缩记录", "●  Checkpoint"), x + w * 0.5, 536, 23, 510, gray, 280, "center");
+  label(tr("末尾", "End"), x + w, 536, 23, 510, gray, 160, "right");
+  fill(64, 585, 1312, 2, "#3c5559");
+  [m.count, m.unique, m.repeats, d.groups.checkpoint.count].forEach((value, i) => {
+    label(num(value), 64 + i * 333, 680, 61, 700, white, 295);
+    label(labels.facts[i], 64 + i * 333, 731, 28, 530, gray, 311);
+  });
+  fill(64, 785, 1312, 2, "#3c5559");
+  const partial = d.groups.invalid.count || d.groups.other.count || m.excluded;
+  const scope = partial
+    ? tr("部分内容未识别 · 仅统计支持字段", "Partial scan · supported fields only")
+    : tr("按解压后的字节计算", "Share of logical bytes");
+  label(
+    scope + tr(" · 不能推算费用或可释放空间", " · No billing or savings estimate"),
+    64,
+    851,
+    24,
+    500,
+    gray,
+    833,
+  );
+  label("tryu-ai.github.io/rollout-weight", 1376, 851, 27, 650, mint, 460, "right");
+}
+function preview() {
+  if (!last) return;
+  postcard(last);
+  by("reviewText").open = false;
+  by("message").textContent = "";
+  by("report").textContent =
+    (last.mode === "file" ? "" : labels.demo + " / " + labels.names[last.mode] + "\n") +
+    formatReport(last.data, zh ? "zh" : "en");
+  by("review").showModal();
+}
+by("close").onclick = () => by("review").close();
+by("export").onclick = preview;
+by("png").onclick = () => {
+  by("card").toBlob((blob) => {
+    if (!blob) {
+      by("message").textContent = tr("无法生成图片。", "Could not create the image.");
+      return;
+    }
+    const a = node("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "rollout-weight.png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }, "image/png");
+};
+by("copy").onclick = async () => {
+  const report = by("report").textContent;
+  try {
+    await navigator.clipboard.writeText(report);
+    by("message").textContent = tr("已复制统计摘要。", "Summary copied.");
+  } catch {
+    by("reviewText").open = true;
+    const r = document.createRange();
+    r.selectNodeContents(by("report"));
+    const s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+    by("message").textContent = tr("请手动复制选中的文字。", "Copy the selected text manually.");
+  }
+};
+if (location.protocol === "file:") {
+  const locale = document.querySelector("nav a[lang]");
+  locale.href = document.querySelector('link[hreflang="' + locale.lang + '"]').href;
+  locale.textContent += " ↗";
+  by("offline").textContent = tr("当前为离线版", "Offline copy");
+  by("offline").removeAttribute("download");
+  by("offline").removeAttribute("href");
+  by("offline").style.cursor = "auto";
+}
+by("choose").onclick = () => by("pick").click();
+by("pick").onchange = () => {
+  const f = by("pick").files[0];
+  if (f) begin("file", f);
+};
+for (const action of actions) action.onclick = () => begin(action.dataset.case);
+for (const id of ["clear", "cancel"])
+  by(id).onclick = () => {
+    reset();
+    by("amount").textContent = "0%";
+    by("choose").focus();
+    by("status").textContent = tr("已清除本页统计。", "Results cleared.");
+  };
+for (const ev of ["dragover", "drop"]) window.addEventListener(ev, (e) => e.preventDefault());
+const drop = by("drop");
+drop.ondragover = (e) => {
+  e.preventDefault();
+  if (!worker) drop.classList.add("hovering");
+};
+drop.ondragleave = (e) => {
+  if (!drop.contains(e.relatedTarget)) drop.classList.remove("hovering");
+};
+drop.ondrop = (e) => {
+  e.preventDefault();
+  drop.classList.remove("hovering");
+  if (worker) return;
+  const files = e.dataTransfer.files;
+  if (files.length !== 1) return fail("one");
+  begin("file", files[0]);
+};
+begin("echo");
+
+</script>
+<script type="text/plain" id="licenses">Rollout Weight
+Copyright 2026 tryu-ai
+
+Original code and synthetic fixtures are offered under Apache-2.0.
+This independent utility is not affiliated with or endorsed by OpenAI.
+
+The single-file pages and codec/decode.b64 contain a WebAssembly build of the
+Zstandard v1.6.0 decoder with a Rollout Weight wrapper. The Zstandard library,
+including its bundled xxHash implementation, is used under its BSD license.
+Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
+xxHash copyright (c) Yann Collet - Meta Platforms, Inc.
+See codec/ZSTD-LICENSE. The module contains no input files or session data.
+
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+BSD License
+
+For Zstandard software
+
+Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+ * Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+ * Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+ * Neither the name Facebook, nor Meta, nor the names of its contributors may
+   be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+</script>
+</body></html>

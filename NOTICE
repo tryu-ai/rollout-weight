@@ -1,0 +1,12 @@
+Rollout Weight
+Copyright 2026 tryu-ai
+
+Original code and synthetic fixtures are offered under Apache-2.0.
+This independent utility is not affiliated with or endorsed by OpenAI.
+
+The single-file pages and codec/decode.b64 contain a WebAssembly build of the
+Zstandard v1.6.0 decoder with a Rollout Weight wrapper. The Zstandard library,
+including its bundled xxHash implementation, is used under its BSD license.
+Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
+xxHash copyright (c) Yann Collet - Meta Platforms, Inc.
+See codec/ZSTD-LICENSE. The module contains no input files or session data.

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="@lang@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f7f6ef">
+<meta name="description" content="@desc@">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2036%2036'%3E%3Cpath%20d='M3%2027l15%207%2015-7M3%2019l15%207%2015-7'%20stroke='%23288767'%20stroke-width='3'%20fill='none'/%3E%3Cpath%20fill='%23ff7840'%20d='M1%2010%2018%202l17%208-17%208Z'/%3E%3C/svg%3E">
+<link rel="canonical" href="@url@">
+<link rel="alternate" hreflang="en" href="@base@">
+<link rel="alternate" hreflang="zh-Hans" href="@base@zh/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="@title@">
+<meta property="og:description" content="@desc@">
+<meta property="og:url" content="@url@">
+<meta property="og:image" content="@base@@cover@">
+<meta property="og:image:alt" content="@title@">
+<meta name="twitter:card" content="summary_large_image">
+<title>@title@</title>
+<style>@css@</style>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+<symbol id="mark" viewBox="0 0 36 36"><path d="M3 27 l15 7 15-7 M3 19 l15 7 15-7" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linejoin="round"/><path d="M1 10 18 2l17 8-17 8Z" fill="#ff7441"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8Zm0 0v5h5M9 15h6m-3-3v6"/></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="M13 6H4v15h14v-9M11 13 21 3m-8 0h8v8"/></symbol>
+</svg>
+<header><div class="wrap top"><a href="#start" class="logo"><svg aria-hidden="true"><use href="#mark"/></svg>Rollout Weight</a>
+<nav aria-label="@more@">
+<a class="bare" id="offline" href="./index.html" download="rollout-weight-@lang@.html"><svg class="ico" aria-hidden="true"><use href="#down"/></svg>@offline@</a>
+<a href="@other@" lang="@other_lang@">@language@</a>
+<a href="@repo@" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></div></header>
+<main class="wrap" id="start">
+<div class="intro">
+<div class="lead">
+<div class="over"><span></span>@kicker@</div>
+<h1>@hero@</h1><p>@sub@</p>
+</div>
+<div id="drop">
+<input id="pick" type="file" accept=".jsonl,.ndjson,.gz,.zst" hidden>
+<div id="select"><button type="button" id="choose" class="dark"><svg aria-hidden="true" class="ico"><use href="#file"/></svg>@choose@</button>
+<p class="hint">@drop@</p></div>
+<div id="reading" hidden><div class="loading"><strong id="amount">0%</strong><button type="button" id="cancel" class="bare">@cancel@</button></div><progress max="100" value="0" aria-label="@scan@"></progress></div>
+<div class="local"><svg class="ico" aria-hidden="true"><use href="#lock"/></svg>@privacy@</div>
+</div>
+</div>
+<noscript><p class="warning">@noscript@</p></noscript>
+<div id="failure" class="warning" hidden role="alert"></div>
+<details class="locate"><summary>@find@</summary>
+<p>@where@ <code>~/.codex/sessions/</code> @or@ <code>%USERPROFILE%\.codex\sessions\</code>@point@ @chooseHint@</p>
+<p>@compressed@ <code>node weigh.cjs -- @placeholder@</code></p>
+<p>@dataNote@</p>
+</details>
+<section id="studio" aria-label="@out@">
+<div class="tabs">
+<div class="samples" role="group" aria-label="@examples@"><span>@examples@</span>
+<button type="button" class="scenario" data-case="echo">@echo@</button>
+<button type="button" class="scenario" data-case="fresh">@fresh@</button>
+<button type="button" class="scenario" data-case="tools">@tools@</button></div>
+<button id="clear" class="bare" type="button" hidden>@clear@</button></div>
+<div role="status" class="sr" id="status"></div>
+<div id="output" hidden>
+<div class="board">
+<div class="headrow"><div class="tag" id="tag"></div><span id="weight"></span></div>
+<div class="results">
+<div class="figure"><span id="ratio"></span>
+<h2>@ratio@</h2>
+<p id="extent"></p></div>
+<div class="chart">
+<div class="keys"><span><i class="orange"></i>@again@</span><span><i class="mint"></i>@once@</span><span><i class="slate"></i>@other_bytes@</span></div>
+<div id="graph" role="group" aria-label="@graph@"></div>
+<div class="axis"><span>@begin@</span><span class="dot">@checkpoint@</span><span>@end@</span></div>
+<div class="hover" id="detail"></div></div>
+</div>
+<div id="facts"></div>
+</div>
+<div class="bridge"><div><h3 id="heading"></h3><p id="finding"></p><p id="caution" hidden></p></div>
+<button id="export" class="dark" type="button"><svg class="ico" aria-hidden="true"><use href="#share"/></svg>@export@</button></div>
+<details class="parts" id="parts" open>
+<summary>@source@</summary>
+<p>@overlap@</p>
+<table><thead><tr><th>@group@</th><th>@count@</th><th>@bytes@</th><th>@fraction@</th></tr></thead>
+<tbody id="groups"></tbody></table><p id="limits"></p><p id="history"></p>
+</details>
+</div>
+</section>
+<section class="methods" id="method">
+<h2>@method@</h2>
+@method_body@
+<p><a href="@repo@/blob/main/@readme@" rel="noreferrer">@audit@ ↗</a>　<a href="https://github.com/openai/codex/issues/67805" rel="noreferrer">@case@ ↗</a></p>
+</section></main>
+<footer class="wrap"><span>@footer@</span><a href="@repo@/blob/main/LICENSE" rel="noreferrer">Apache 2.0 ↗</a></footer>
+<dialog id="review" aria-labelledby="reviewTitle">
+<div class="line"><h2 id="reviewTitle">@preview@</h2><button class="bare" id="close" type="button">@close@</button></div>
+<p>@before@</p>
+<canvas id="card" width="1440" height="900" role="img" aria-label="@card@"></canvas>
+<div id="shareactions"><button class="dark" id="png" type="button">@save@</button><button id="copy" type="button" class="quiet">@copy@</button></div>
+<details id="reviewText"><summary>@text@</summary><pre id="report"></pre></details>
+<p id="message" role="status"></p>
+</dialog>
+<script id="worker-source" type="text/plain">@worker@</script>
+<script>
+"use strict";
+const labels=@labels@;
+@report_js@
+@app@
+</script>
+<script type="text/plain" id="licenses">@credits@</script>
+</body></html>
