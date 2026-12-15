@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="@lang@" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@hash@' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
+<meta name="theme-color" content="#f5f4ee">
+<title>@title@</title>
+<meta name="description" content="@desc@">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M3 27l15 7 15-7M3 19l15 7 15-7' stroke='%23288767' stroke-width='4' fill='none'/%3E%3Cpath fill='%23fb7444' d='m1 10 17 8 17-8L18 2Z'/%3E%3C/svg%3E">
+<link rel="canonical" href="@url@">
+<link rel="alternate" hreflang="en" href="@home@meters/">
+<link rel="alternate" hreflang="zh-Hans" href="@home@meters/zh/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="@title@">
+<meta property="og:description" content="@desc@">
+<meta property="og:url" content="@url@">
+<meta property="og:image" content="@home@meters/@cover@">
+<meta property="og:image:alt" content="@alt@">
+<meta name="twitter:card" content="summary_large_image">
+<style>@style@</style>
+</head>
+
+<body spellcheck="false">
+<svg viewBox="0 0 1 1" width="0" height="0" aria-hidden="true" class="icons">
+<symbol id="logo" viewBox="0 0 36 36"><path d="M3 27l15 7 15-7M3 19l15 7 15-7" fill="none" stroke="#18735a" stroke-width="3.5" stroke-linejoin="round"/><path d="m1 10 17 8 17-8L18 2Z" fill="#fc7640"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M4 17v4h16v-4M12 3v12m-5-5 5 5 5-5"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 17V4h6l3 3h8v3M3 20l3-9h16l-3 9Z"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M4 5l8-3 8 3v5q0 8-8 12-8-4-8-12ZM8 11l3 3 5-6"/></symbol>
+</svg>
+<header><div class="wrap nav">
+<a class="brand" href="@home@@own@"><svg aria-hidden="true"><use href="#logo"/></svg>Rollout Weight</a>
+<nav><a class="desktop" href="#pair">@byhand@</a><a class="desktop" href="#proof">@source@</a><button class="subtle" id="offline"><svg aria-hidden="true"><use href="#down"/></svg>@offline@</button><a href="@home@meters/@locale@" hreflang="@other@" lang="@other@" id="other">@otherlang@</a></nav></div></header>
+<main>
+<section class="wrap intro" id="start">
+<div class="titlebar">
+<div class="eyebrow"><i></i> CODEX <b>/</b> @tool@</div>
+<h1>@hook@</h1>
+<p class="lead">@lead@</p>
+<div class="actions"><a class="btn" href="#mine"><svg aria-hidden="true"><use href="#folder"/></svg>@log@</a><a class="btn light" href="#pair">@compare@</a></div>
+<div class="calm"><svg aria-hidden="true"><use href="#shield"/></svg>@local@</div>
+</div>
+<div class="experiment" id="lab">
+<div class="bar"><div class="flag"><span></span> @labname@</div><span class="mono">CLI 0.177.4</span></div>
+<div id="inside">
+<div class="choose">
+<p id="challenge">@question@</p>
+<div id="charts"></div>
+<p class="small" id="lineNote">@measure@</p>
+</div>
+<div id="covered"><div class="rows" role="group" aria-labelledby="challenge">
+<button class="answer" data-pick="a">@runA@</button><button class="answer" data-pick="b">@runB@</button><button class="answer" data-pick="x">@notsure@</button></div></div>
+<div id="reveal" hidden>
+<p id="result" role="status"></p>
+<div class="comparison"><label><input type="checkbox" id="control">@solo@</label><button id="again">@again@</button></div>
+</div></div>
+<noscript>Enable JavaScript to compare readings. No server processes your data.</noscript>
+</div>
+</section>
+<div class="wrap saw"><span>01</span><p>@summary@</p><a href="#proof">@replay@ ↓</a></div>
+<section class="wrap block" id="pair">
+<div class="eyebrow"><i></i> 02 <b>/</b> @byhand@</div>
+<h2>@pairtitle@</h2>
+<p class="lead">@pairdesc@</p>
+<div class="tools" role="group" aria-label="@examples@">
+<button class="tab" data-case="same">@same@</button><button class="tab" data-case="reset">@reset@</button><button class="tab" data-case="mix">@mixed@</button><button class="tab" data-case="own">@mineLabel@</button>
+</div>
+<div class="case">
+<div class="entry">
+<div class="fields">
+<label for="x">@before@<span class="pct"><input id="x" type="text" maxlength="14" autocomplete="off" inputmode="decimal" placeholder="0"><b>%</b></span></label>
+<label for="xs">@kind@<select id="xs"><option value="used">@used@</option><option value="left">@left@</option></select></label>
+<label for="y">@after@<span class="pct"><input id="y" type="text" maxlength="14" autocomplete="off" inputmode="decimal" placeholder="0"><b>%</b></span></label>
+<label for="ys">@kind@<select id="ys"><option value="used">@used@</option><option value="left">@left@</option></select></label>
+</div>
+<div class="assumptions">
+<label for="match">@match@<select id="match"><option value="?">@maybe@</option><option value="yes">@yes@</option><option value="no">@no@</option></select></label>
+<label for="epoch">@epoch@<select id="epoch"><option value="?">@maybe@</option><option value="yes">@yes@</option><option value="no">@no@</option></select></label>
+</div>
+</div>
+<div class="diagnosis" id="manual" aria-live="polite" aria-atomic="true"></div>
+</div>
+<div class="note" id="caseNote"></div>
+</section>
+<section class="wrap block" id="mine">
+<div class="eyebrow"><i></i> 03 <b>/</b> @private@</div>
+<h2>@mytitle@</h2>
+<p class="lead">@mydesc@</p>
+<div class="pane">
+<div id="pick">
+<div><div id="drop" class="drop">
+<svg aria-hidden="true"><use href="#folder"/></svg>
+<div class="fileinfo"><h3>@open@</h3><p>@formats@</p></div>
+<input hidden id="input" type="file" autocomplete="off" accept=".jsonl,.gz,.gzip,.zst,.zstd,.ndjson">
+<button class="btn" id="file">@pick@</button>
+</div>
+<div class="rail" id="samples"><button id="sample">@demo@</button><span>·</span><button id="take">@examplefile@ ↓</button><span>·</span><button id="page">@offline@ ↓</button></div></div>
+<details><summary>@where@</summary>
+<p>@path@ <code>~/.codex/sessions/</code> <span aria-hidden="true">·</span> <code>%USERPROFILE%\.codex\sessions\</code></p><p>@location@</p><p>@privacy@</p>
+</details>
+</div>
+<div id="progress" hidden><div class="bar"><span id="progressText"></span><button id="cancel" class="textbtn">@cancel@</button></div><progress id="gauge" max="100" value="0"></progress></div>
+<div id="error" role="alert" hidden></div>
+<div id="read" hidden>
+<div class="bar screenhead"><div><span class="flag" id="origin"></span><h3 id="reviewTitle" tabindex="-1"></h3></div><button class="textbtn" id="clear">@clear@</button></div>
+<div class="stats" id="stats"></div>
+<p class="notice" id="missing"></p>
+<div id="rows">
+<div class="tools" id="shortcuts"></div>
+<div class="reading">
+<div class="paircols" id="picked"></div>
+<div class="diagnosis" id="analysis" aria-live="polite"></div>
+</div>
+<div id="counter"></div>
+<div class="bar output"><span class="small">@draft@</span><button class="btn" id="preview">@preview@</button></div>
+<details id="history"><summary>@table@</summary>
+<div class="bar filter"><label for="filter">@filter@ <select id="filter"></select></label><span id="period"></span></div>
+<div id="list"></div>
+<div class="bar pager"><button id="back" class="btn light">@back@</button><span id="range"></span><button id="more" class="btn light">@more@</button></div>
+</details>
+</div>
+<div id="emptyState" hidden></div>
+</div>
+</div>
+<div class="note">@limit@</div>
+<dialog id="modal" aria-labelledby="draftTitle">
+<div class="bar"><h3 id="draftTitle">@preview@</h3><button id="dismiss" class="textbtn">@close@</button></div>
+<p class="note">@review@</p><pre id="report" tabindex="0"></pre>
+<div class="bar modalEnd"><label><input id="include" type="checkbox" autocomplete="off">@details@</label><button class="btn" id="export">@save@ ↓</button></div>
+</dialog>
+</section>
+<section class="wrap block proof" id="proof">
+<div class="eyebrow"><i></i> 04 <b>/</b> @source@</div>
+<h2>@prooftitle@</h2><p class="lead">@prooflead@</p>
+<div class="evidence">
+<div><h3>@sent@</h3><p>@what@</p><div class="rail"><a href="@repo@/study">@design@ ↗</a><a href="@repo@/study/replay.py">Python ↗</a><button id="csv">@csv@ ↓</button></div></div>
+<div><h3>@absent@</h3><p>@bound@</p><div class="rail"><a href="https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-shared-usage-limits">@official@ ↗</a><a href="https://github.com/openai/codex/blob/50c90d2e9294930c2a5ee77eb106498f1e2a096e/codex-rs/core/src/session/turn.rs#L3909-L3914">@client@ ↗</a></div></div>
+</div>
+<details><summary>@viewall@</summary><p>@viewdesc@</p><div id="matrix"></div></details>
+<details><summary>@method@</summary><p>@methods@</p><p>@moremethods@</p></details>
+<details><summary>@warn@</summary><p>@care@</p><p>@privacy@</p></details>
+</section>
+</main>
+<footer><div class="wrap"><div class="bar"><span>tryu-ai &nbsp; / &nbsp; Rollout Weight</span><div class="rail">
+<a href="@home@turns/@own@">@media@ ↗</a><a href="@home@last/@own@">@recover@ ↗</a><a href="@repo@">GitHub ↗</a></div></div>
+<p>@disclaimer@</p></div></footer>
+<script type="text/plain" id="license">@credits@</script>
+<script type="application/json" id="fixture">@data@</script>
+<script type="text/plain" id="engine">@worker@</script>
+<script>@main@</script>
+</body></html>

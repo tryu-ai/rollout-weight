@@ -4,6 +4,8 @@
 
 [直接使用](https://tryu-ai.github.io/rollout-weight/zh/) · [English](README.md) · [统计口径与复现](METHOD.md)
 
+**额度突然变了？** [核对两个读数](https://tryu-ai.github.io/rollout-weight/meters/zh/#pair)，或[查一份本地日志](https://tryu-ai.github.io/rollout-weight/meters/zh/#mine)。看哪里换了额度标识、重置时间，或漏了记录。两版客户端的[108 次本机固定回复](meters/study/README.md)解释了为什么只看已保存的读数，可能看不到另一组额度发生的变化。[离线与命令行](meters/README.zh.md)
+
 **会话卡住了？** [读出最近的消息](https://tryu-ai.github.io/rollout-weight/last/zh/)。选一份已停止写入的本地日志，查一句旧话，勾选几条整理成可删改的纯文本。示例最后一行已损坏，前面三条仍能读出。原文可能含隐私，请先保存离线版。[支持范围与限制](last/README.zh.md)
 
 **日志只记一次，几次请求带图？** [切换八组实际记录](https://tryu-ai.github.io/rollout-weight/turns/zh/)。把图附在第一、二、三轮，三份日志都只写一次，本机服务却分别收到 3、2、1 次带图请求。客户端为 0.159.2，使用固定回复，没有线上调用。[复现方法与限制](turns/README.zh.md)

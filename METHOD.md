@@ -4,6 +4,10 @@
 
 This page describes one file. For two or more explicit inputs, [the set reader](together/README.md) uses the same media keys and splits each key’s *n* writes in *f* files into 1 distinct, *n − f* within-file repeats and *f − 1* additional copies across files. All *n* occurrences are shared when *f > 1*. Do not add that last figure to the others.
 
+## Comparing allowance snapshots
+
+[Two Meters](meters/README.md) checks percentages, IDs and reset times within one explicitly chosen file. A count of bytes, saved images or requests does not establish a quota charge. Two different HTTP header histories can give the same three saved usage payloads in the [controlled replay](meters/study/README.md). The session inspector and the meter reader do not transfer data to one another.
+
 ## Reading excerpts is separate
 
 [Last messages](last/README.md) is a separate, opt-in reader with its own selection, limits and warnings. The size inspector does not display a conversation or pass the file to that page. If you want to read eligible text, open the separate offline page and explicitly select a file there. Keep real messages private.

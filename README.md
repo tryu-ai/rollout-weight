@@ -4,6 +4,8 @@
 
 [Open the inspector](https://tryu-ai.github.io/rollout-weight/) · [中文界面](https://tryu-ai.github.io/rollout-weight/zh/) · [中文说明](README.zh.md) · [How the counts work](METHOD.md)
 
+**Unexpected quota change?** [Compare two readings](https://tryu-ai.github.io/rollout-weight/meters/#pair) or [inspect a closed local log](https://tryu-ai.github.io/rollout-weight/meters/#mine) for meter switches, reset changes and gaps. See how two different sets of headers can yield the same saved readings in [108 fixed local replies](meters/study/README.md). [Offline and CLI guide](meters/README.md)
+
 **Thread won’t open?** [Read the last messages](https://tryu-ai.github.io/rollout-weight/last/), find a decision and edit selected lines into a plain-text note. The sample has a broken final line and three readable messages. Save the offline page before using sensitive logs. [Formats, privacy and limits](last/README.md)
 
 **One image in the log. How many requests carried it?** [Replay eight trials](https://tryu-ai.github.io/rollout-weight/turns/). Attach on turn 1, 2 or 3 and our local receiver saw the image in 3, 2 or 1 requests. CLI 0.159.2, fixed replies, no live model. [Method and limitations](turns/README.md)

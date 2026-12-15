@@ -106,5 +106,6 @@
   },
   "audio": "Audio",
   "soundcase": "Audio report",
+  "meters": "Quota jump? Compare readings",
   "last": "Thread stuck? Read the last messages"
 }
