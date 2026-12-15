@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="@@lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-@@digest'; style-src 'unsafe-inline'; connect-src 'none'; img-src data: blob:">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f7f6ef">
+<title>[[先试小模型，划算吗？ · 回退成本复算||Cheap first? · Replay your LLM fallback bill]]</title>
+<meta name="description" content="[[同一批任务，先用便宜的模型，总费用低了，答对一条却更贵。用两批 Qwen3 实测或自己的 CSV 复算成本、正确数和得失。||Try a small model first on 288 new tasks. Why does a 23% cheaper bill cost 37% more per correct answer? Replay two Qwen3 batches or drop in a local CSV.]]">
+<link rel="canonical" href="@@canonical">
+<link rel="alternate" hreflang="en" href="@@base">
+<link rel="alternate" hreflang="zh" href="@@basezh/">
+<meta property="og:title" content="[[先试小模型，划算吗？||Cheap first?]]">
+<meta property="og:description" content="[[在表单和商品检索中对比先问一次、问两次或直接用大模型。导入自己的表，改价复算。||Try Qwen3 on forms and product relevance. Reprice each route or drop in a local CSV.]]">
+<meta property="og:image" content="@@cover">
+<meta property="og:url" content="@@canonical">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23153033'/%3E%3Cpath d='M6 10H25M6 22H15Q19 22 19 18V10' stroke='%23a7efcd' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<style>@@css</style>
+</head><body>
+<a class="skip" href="#main">[[跳到正文||Skip to content]]</a>
+<header><div class="wide top">
+<a href="#demo" class="brand" id="logo"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#102e32"/><path d="M8 12H29M8 26H17Q23 26 23 19V12M25 8L29 12L25 16" stroke="#a7efcd" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>[[先试小模型||Cheap first?]]</a>
+<nav aria-label="[[工作区||Workspace]]">
+<button class="nav" id="demoTab" aria-pressed="true">[[表单||Forms]]</button>
+<button class="nav" id="marketTab" aria-pressed="false">[[商品检索||Shopping]]</button>
+<button class="nav" id="mineTab" aria-pressed="false">[[算自己的||My CSV]]</button>
+<button class="nav" id="readTab" aria-pressed="false">[[读卡||Read card]]</button>
+</nav>
+<div class="utils"><button id="saveOffline" class="plain">[[存离线版||Save offline]] <span aria-hidden="true">↓</span></button><a href="@@other" rel="noreferrer noopener" hreflang="@@hl" id="language">[[EN||中文]]</a></div>
+</div></header>
+<main class="wide" id="main" tabindex="-1">
+<noscript>[[复算需要 JavaScript。计算在本机运行。||Turn on JavaScript for the local calculator.]]</noscript>
+<div id="errline" role="alert" hidden></div>
+<section id="entry" class="entry" hidden>
+  <div class="entryTop"><div><div class="eyebrow">[[本地处理 · 不上传文件||Local processing · no file uploads]]</div>
+  <h1>[[先查账单里少了哪一笔||What’s missing from your bill?]]</h1></div>
+  <button class="btn clear" id="erase">[[清空内容||Clear inputs]]</button></div>
+  <p>[[每行是一条任务。填实际花费，所有列使用同一种计价单位。先试 A，不通过就调用 B，直接用 B 的答案替换。||One row per request, one cost unit throughout. Try A, then replace its answer with B’s if the check rejects A.]]</p>
+  <div class="steps">
+   <button class="btn" id="sampleOne">[[① 试一份不完整的记录||1. Try a partial log]]</button>
+   <button class="btn" id="sampleBoth">[[② 补上另六笔成本||2. Fill six missing costs]]</button>
+   <button class="plain" id="sampleCsv">[[下载完整样表||Full sample CSV]] ↓</button>
+  </div>
+  <details class="columns">
+  <summary>[[列名、缺失值和换算规则||Columns, units and missing values]]</summary>
+  <p><b>[[第一份必填||Required in the first file]]</b>  <code>id</code> [[唯一编号，保留前导零，区分大小写。||Unique ID, case sensitive. Leading zeros count.]] <code>first_cost</code> [[A 的费用。||Cost of A.]] <code>retry</code> [[用 B 替换填 1，保留 A 填 0。||1 if B replaced A, 0 to keep A.]]</p>
+  <p><b>[[基准费用||Baseline]]</b>  <code>base_cost</code> [[对同一项从头调用 B 的费用。可在第一份填，也可以用第二份按 id 补。凡是重试过的行必须有此数。保留 A 的行没跑过 B 就留空，填 0 表示 B 确实免费。||Cost to run B from scratch on that item. Include it here or join the second file by ID. Required for retries. If B never ran on a kept item, leave this blank. Zero means free.]]</p>
+  <p><b>[[可选||Optional]]</b>  <code>first_ok</code> <code>base_ok</code> [[由同一标准复核，正确填 1，错误填 0，未知留空。||Use the same grading rule. Use 1 for correct, 0 for wrong and blank for unknown.]] <code>check_cost</code> [[每条检查费，省略整列按 0 算。||Review fee per case. Omit the whole column for zero.]] <code>group</code> [[任务分类，最多 128 类。||Up to 128 groups.]]</p>
+  <p>[[UTF-8，逗号或制表符分隔。每份最多 8 MiB、10 万行数据。小数点用半角点，最多九位小数。只读上述列。不要粘贴密钥、提示词或个人信息。||UTF-8 CSV or TSV. Up to 8 MiB and 100,000 rows per file. Decimal point with at most nine digits after it. Include only these columns. Leave out keys, prompts and personal data.]]</p></details>
+  <div class="inputs">
+    <div class="filebox" id="dropFirst"><div class="filetop"><label for="inputOne">[[A 的记录||First-stage log]]</label><button class="plain" id="chooseFirst">[[读文件||Open file]] ↑</button><input type="file" id="fileOne" hidden></div>
+    <small>id,first_cost,retry,first_ok,base_cost,base_ok</small><textarea id="inputOne" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" rows="5" placeholder="[[拖入或粘贴 CSV||Drop or paste CSV here]]"></textarea></div>
+    <div class="filebox" id="dropSecond"><div class="filetop"><label for="inputTwo">[[另存的 B 记录（可选）||Separate B runs (optional)]]</label><button class="plain" id="chooseSecond">[[读文件||Open file]] ↑</button><input type="file" id="fileTwo" hidden></div>
+    <small>id,base_cost,base_ok</small><textarea id="inputTwo" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" rows="5" placeholder="[[可打乱顺序，同一个编号只出现一次||Any order. One row per ID.]]"></textarea></div>
+  </div>
+  <div class="actions"><button class="btn dark" id="calculate">[[按编号复算||Recalculate by ID]] <span aria-hidden="true">→</span></button>
+    <span id="dirty" role="status"></span></div>
+  <p id="csvError" class="error" role="alert" hidden></p>
+</section>
+<section id="import" class="entry" hidden>
+  <div class="eyebrow">SVG / 01</div>
+  <h1>[[收到了别人的结果卡？||Got a result card?]]</h1>
+  <p>[[拖入由这里导出的原始 SVG。只提取约定的汇总数字，重新计算并显示。图片本身不会被打开。来源和数字需由分享者说明。||Drop an original SVG exported by this tool. It reads a small block of numbers and rebuilds the report without displaying the supplied artwork. Ask the sender how the figures were obtained.]]</p>
+  <div id="dropCard" class="cardDrop"><button class="btn dark" id="chooseCard">[[选择或拖入 SVG||Open or drop SVG]] ↑</button>
+  <input type="file" hidden accept=".svg" id="fileCard"><button class="plain" id="sampleCard">[[用一张样卡试试||Try a sample card]]</button></div>
+  <p id="cardError" class="error" role="alert" hidden></p>
+</section>
+<div id="report" tabindex="-1" role="region" aria-label="[[复算结果||Results]]" hidden>
+  <section class="story">
+   <div class="hook">
+    <div class="eyebrow"><span class="statusDot" aria-hidden="true"></span><span id="tagline"></span></div>
+    <h1 id="headline"><span id="hTop"></span><span id="hBottom"></span></h1>
+    <p id="lead"></p>
+    <div class="actions"><button id="primary" class="btn dark"></button><button class="plain" id="jump"></button></div>
+    <p class="sidenote" id="assumptions"></p>
+   </div>
+   <figure class="bill">
+    <div class="billtop"><div id="billhead"></div><div id="count"></div></div>
+    <div id="matrix" aria-hidden="true"></div>
+    <figcaption><div id="legend"></div><span class="sr" id="chartAlt"></span>
+    <div class="billfoot" id="billfoot"></div></figcaption>
+   </figure>
+  </section>
+  <aside class="control" id="control" hidden>
+   <div><b id="controlTitle"></b><p id="controlText"></p></div>
+   <div class="move"><button class="plain" id="shopBatch" hidden></button><button class="plain" id="cross"></button></div>
+  </aside>
+  <div id="adjust" class="adjust">
+   <div class="twos" id="both">
+    <div class="unit" id="sets"><span class="cap" id="batchText">[[任务批次||Task batch]]</span><div class="seg" role="group" aria-labelledby="batchText">
+       <button data-batch="first">[[首批||First]]</button><button data-batch="fresh">[[新一批||Fresh]]</button>
+    </div></div>
+    <div class="unit" id="models"><span class="cap" id="firstText">[[先用的模型 A||First model A]]</span><div class="seg" role="group" aria-labelledby="firstText">
+      <button data-model="a">0.6B</button><button data-model="m">1.7B</button>
+    </div></div>
+   </div>
+   <div class="unit" id="rules"><label class="cap" for="gate">[[什么情况下改用 4B？||When to use 4B instead]]</label>
+      <select id="gate">
+       <option value="usable">[[简单检查 · 允许代码框||Light checks · allow fences]]</option>
+       <option value="accept">[[简单检查 · 只收 JSON||Light checks · raw JSON]]</option>
+       <option value="protect">[[按首批选路 · 逐条保护||First-batch rule · keep all hits]]</option>
+       <option value="net">[[按首批选路 · 保总数||First-batch rule · protect count]]</option>
+       <option value="loose">[[对答案 · 允许代码框||Use answer key · allow fences]]</option>
+       <option value="exact">[[对答案 · 只收 JSON||Use answer key · raw JSON]]</option>
+      </select></div>
+    <div class="unit" id="storeMode" hidden><label class="cap" for="attempt">[[先问 A 几次？||First stage]]</label>
+    <select id="attempt">
+      <option value="twice">[[问两次 · 换序后要一致||Twice · require agreement]]</option>
+      <option value="once">[[问一次 · 检查格式||Once · check format]]</option>
+    </select></div>
+    <div class="unit" id="groups" hidden><label class="cap" for="groupSelect">[[只看一类||Filter by group]]</label><select id="groupSelect"></select></div>
+    <div class="unit" id="rateBox"><div class="rateTitle"><label class="cap" id="rateLabel" for="rate"></label><output for="rate" id="rateOut"></output></div>
+      <input id="rate" type="range" min="0" max="200" step="1" value="25"></div>
+  </div>
+  <div class="below">
+    <p id="ruleExplain"></p>
+    <div class="extra" id="extra"><label id="familyLabel">[[任务||Task]] <select id="family">
+    <option value="all">[[全部||All]]</option><option value="receive">[[到货||Receipts]]</option><option value="bid">[[报价||Bids]]</option><option value="amend">[[改单||Updates]]</option>
+    </select></label><label id="localeLabel" hidden>[[站点||Market]] <select id="locale"><option value="all">[[全部||All]]</option><option value="us">US</option><option value="es">ES</option><option value="jp">JP</option></select></label><label>[[输出权重||Output weight]] <select id="weight"><option value="1">1×</option><option value="4">4×</option><option value="8">8×</option></select></label></div>
+    <button class="plain" id="reset">[[重置||Reset]] ↺</button>
+  </div>
+  <div class="sr" id="live" role="status" aria-atomic="true"></div>
+  <section id="numbers" class="details">
+    <div>
+      <h2>[[费用和结果一起看||Cost and outcomes]]</h2>
+      <div class="tableWrap" tabindex="0" role="region" aria-label="[[前后对比||Before and after]]"><table>
+       <thead><tr><th>[[同一批||Same cases]]</th><th>[[只用 B||B only]]</th><th>[[分流后||Routed]]</th></tr></thead>
+       <tbody id="nums"></tbody>
+      </table></div>
+      <p class="note" id="denom"></p>
+    </div>
+    <div><h2 id="billTitle"></h2>
+      <div id="bar"></div>
+      <div class="parts" id="parts"></div>
+      <p id="why" class="why"></p>
+       
+    </div>
+  </section>
+  <section class="criteria" id="decide">
+   <div class="eyebrow">[[同一批任务，两个打平点||Two ways to break even]]</div>
+   <h2>[[A 要多便宜才值得用？||How cheap does A have to be?]]</h2>
+   <div class="ties">
+     <div><h3>[[总费用打平||Same total cost]]</h3><b id="tieBill"></b></div>
+     <div><h3>[[每条正确的成本打平||Same cost per correct]]</h3><b id="tieHit"></b></div>
+   </div>
+   <p id="threshold" class="note"></p>
+   <div class="valuation">
+     <div><label for="penalty">[[每错一条的额外损失||Extra loss per wrong answer]]</label>
+       <input id="penalty" type="text" inputmode="decimal" autocomplete="off" maxlength="23" placeholder="[[填同一单位的成本||Enter cost in the same unit]]" aria-describedby="penaltyNote">
+       <p id="penaltyNote" class="note">[[假设每次出错损失相同。此项不写入结果卡。||Assumes all errors cost the same. This amount stays off the card.]]</p>
+     </div>
+     <div><p id="errorTie"></p><p id="margin" role="status" aria-atomic="true"></p></div>
+   </div>
+  </section>
+  <section id="checklist" class="checklist" hidden>
+   <h2>[[补哪些记录才能比？||Which records need another look?]]</h2>
+   <p id="shortfall"></p><div class="actions">
+   <button class="btn" id="todo">[[下载本地待补编号||Save missing IDs locally]]</button>
+   <span class="note">[[JSON 含原始编号，留在本机。||This JSON includes IDs from your file. Keep it local.]]</span></div>
+  </section>
+  <section class="checklist" id="classes" hidden>
+   <div class="eyebrow">[[按商品关系拆分||A closer look at the labels]]</div>
+   <h2>[[如果全猜「完全匹配」呢？||What if every answer were “Exact”?]]</h2>
+   <p id="sliceNote"></p>
+   <div class="tableWrap" tabindex="0" role="region" aria-label="[[各类命中数||Hits by class]]"><table class="wideTable">
+    <thead><tr><th>[[方法||Method]]</th><th>[[正确数||Hits]]</th><th>E</th><th>S</th><th>C</th><th>I</th><th>Macro F1</th><th>[[费用||Cost]]</th></tr></thead>
+    <tbody id="byClass"></tbody>
+   </table></div>
+   <p class="note">[[E 完全匹配，S 替代品，C 互补品，I 不相关。每类显示命中数 / 该类总数。Macro F1 先分别计算各类的精确率与召回率的调和平均，再对四类等权平均。没有真实样本也没有预测的类别按 0 算。||E exact, S substitute, C complement, I irrelevant. Each cell shows hits / labeled count. Macro F1 averages each class’s harmonic mean of precision and recall with equal weight. A class with no examples or predictions counts as zero.]]</p>
+   <p class="note" id="literalDetails"></p>
+   <div class="shortcut" id="skipVote">
+    <h3>[[何时可以不问第二次？||When can the second vote be skipped?]]</h3>
+    <p>[[如果第一票无效，两票就不可能都有效且一致。这时可以直接问 B。下表按已测的两次输出回放，保留全部最终判断。||Once the first vote is invalid, a pair of agreeing valid votes is impossible. Go straight to B. Replay the same independent answers with identical final predictions.]]</p>
+    <div class="tableWrap" tabindex="0" role="region" aria-label="[[不同顺序的费用||Costs by vote order]]"><table class="wideTable"><thead>
+     <tr><th>[[安排||Schedule]]</th><th>[[少问 A||A calls skipped]]</th><th>[[总费用||Total cost]]</th><th>[[比只用 B||vs B alone]]</th><th>[[每条正确的成本变化||Per hit vs B]]</th></tr>
+    </thead><tbody id="voteTable"></tbody></table></div>
+    <p class="note">[[该比较在看到两批结果后补做。两次同时发出时没有这项节省。改成顺序执行可能更慢。上方主实验和结果卡始终按两次完整计费。||Post-hoc comparison. Parallel calls would incur both charges. Sequential calls may add latency. The main study and card always charge both in this mode.]] <a href="https://github.com/tryu-ai/rollout-weight/blob/main/fallback/store/agreement.py" target="_blank" rel="noopener noreferrer">[[取用示例代码||Use the code]] ↗</a></p>
+   </div>
+   <p class="note">[[服饰与家纺相关词同时出现在查询和标题中才有机会入选，每个查询只取一个商品。样本偏向相关商品。仅使用标题，标签可能基于更多信息。两批来自同一个公开测试集，模型可能见过。费用只计模型 token。||The query and title each had to match an apparel or home-textiles term. One item per query. This favors relevant products. Predictions used titles only. Labels may reflect more information. Both samples come from the same public test split, possibly seen during training. Costs include model tokens only.]]</p>
+   <p class="note"><a href="https://github.com/amazon-science/esci-data/tree/7916cdf6ab75a462e77f20ab40428a10923998d5" target="_blank" rel="noopener noreferrer">Amazon Science · ESCI ↗</a> · <a href="@@code/store" target="_blank" rel="noopener noreferrer">[[抽样、推理与逐项复算||Selection, inference and scores]] ↗</a></p>
+  </section>
+  <section class="case" id="inspect" tabindex="-1" hidden>
+    <div class="sectionTitle"><h2>[[看一条具体任务||Look at one task]]</h2>
+    <div class="caseControl"><label class="sr" for="type">[[选择结果类型||Select outcome]]</label><select id="type"></select>
+    <button id="prev" class="icon" aria-label="[[上一条||Previous]]">←</button><span id="position" role="status"></span>
+    <button id="next" class="icon" aria-label="[[下一条||Next]]">→</button></div></div>
+    <div class="slide">
+      <div id="question"></div>
+      <div id="answer"></div>
+    </div>
+    <p id="caseNote" class="note"></p>
+  </section>
+  <section id="replay" class="checklist" hidden>
+   <div class="eyebrow">[[新一批会怎样||One batch later]]</div>
+   <h2>[[别只看第一批||Does it work twice?]]</h2>
+   <p>[[把首批的三类任务各按长度分四组。每组选一个最省钱、同时满足要求的方案，下一批直接照做。表中按照最初假设，A 单价为 B 的 25%，输出权重为 4。||Split each of three task families into four sizes. In each group, pick the cheapest rule meeting its target on the first batch, then lock it for the next batch. This table uses the original 25% rate for A and 4× output weight.]]</p>
+   <div class="tableWrap" tabindex="0" role="region" aria-label="[[固定分流规则两批复验||Fixed rules on two batches]]"><table class="wideTable"><thead>
+   <tr><th>[[首批的要求||Training rule]]</th><th>[[批次||Batch]]</th><th>[[总成本||Bill]]</th><th>[[分流 / 基准正确数||Right, routed / B]]</th><th>[[新增||Gained]]</th><th>[[失去||Lost]]</th></tr></thead><tbody id="policies"></tbody></table></div>
+   <p class="note">[[逐条保护只选中一组，用 1.7B 处理单行到货。保总数允许新增抵消损失，多选中三组报价。任务都是自动生成的，第二批沿用相同模板。||One rule kept all original hits in training and used 1.7B only on one-line receipts. The other allowed gains to offset losses and included three more bid sizes. Both batches use the same synthetic templates.]]</p>
+  </section>
+  <section id="export" class="export">
+    <div class="shareInfo"><div class="eyebrow">[[带走一张会算账的图||A chart you can open again]]</div><h2>[[让同事换个价格试试||Let a teammate change the price]]</h2>
+      <p>[[下载 SVG，在本页“读结果卡”中打开就能改价。卡片包含当前范围的计数、费用和对错组合。没有逐条内容、编号、文件名或分组名。||Save an SVG. Reopen it under “Read a card” to reprice it. The file carries counts, cost totals and outcome combinations for the current selection. No row text, IDs, file names or group names.]]</p>
+      <p class="note" id="privacy">[[分享前检查汇总值。很小的组仍可能识别出单条结果。||Review the totals before sharing. Tiny groups may reveal individual results.]]</p>
+      <div class="actions"><button class="btn dark" id="cardSave">[[保存结果卡||Save result card]] ↓</button><button class="plain" id="pairCsv">[[按当前价格下载 CSV||CSV at these prices]] ↓</button></div>
+      <details><summary>[[查看卡片包含的全部数字||See all embedded data]]</summary><div id="embedded"></div></details>
+    </div>
+    <div class="sheet"><img id="cardPreview" width="960" height="844" alt="[[当前结果卡预览||Preview of current report]]"></div>
+  </section>
+</div>
+<section class="how" id="how">
+ <h2>[[怎么算的？||Behind the numbers]]</h2>
+ <details><summary>[[任务、模型和两种检查||Tasks, models and the two checks]]</summary>
+ <p>[[表单实验包含 576 条新生成的业务记录分为两批，每批 288 条。三款 Qwen3 四位量化模型各答过每一条，首批全部反向换序复跑了一次。每次独立调用，最多生成 96 个 token。本实验不涉及真实客户、在线 API 或动态调整提示。||Two synthetic batches of 288 cases each. Three 4-bit Qwen3 models answered every request. The entire first batch was repeated in reverse model order. Each call had a limit of 96 generated tokens. No customer data, paid API calls or adaptive prompts.]]</p>
+ <p>[[简单检查验证数量、类型和基础约束。例如报价要满足时限和载重，价格是否最低还需对答案。允许代码框时可以去掉完整包住 JSON 的一层 Markdown 代码框。只收 JSON 时任何附加文字都算错。对答案模式假设路由时就有正确答案。||Light checks verify shape, type and simple constraints. A bid can meet the deadline and capacity yet cost too much. The tolerant parser allows one Markdown fence around JSON. Strict parsing counts additional text as a failure. Answer-key mode assumes perfect knowledge before routing.]]</p>
+ </details>
+ <details><summary>[[商品检索的第二次提问||Repeating a product query]]</summary>
+ <p>[[美国、西班牙和日本站各取两批 96 组不同的搜索词与商品。每组用 0.6B 和 1.7B 各问两次，4B 问一次。两次提问只交换两个输入字段的顺序。限 32 个生成 token，去掉两端空白后只收单个大写标签。A 的两次费用全部计入。||Two batches, 96 cases per market in the US, Spain and Japan. The 0.6B and 1.7B models answered each item in both field orders. The 4B model ran independently once. Each response was capped at 32 generated tokens. Only one uppercase class letter after trimming whitespace counts. Two attempts incur both costs.]]</p>
+ <p>[[两次一致且格式正确时用 A，否则用 B。问一次时只要格式正确就用 A。表中仅看与公开标签是否一致。下载此例 CSV 时，A 的费用合并在 first_cost，按站点和真实类别分组。||Two attempts require valid agreement. One attempt requires a valid label only. All other items use B. Hits track the published label. In the exported CSV, first_cost combines all first-stage charges. Groups reflect market and true class.]]</p>
+ <p><a href="@@code/store" target="_blank" rel="noopener noreferrer">[[商品实验设计、原始来源和局限||Shopping protocol, source and limits]] ↗</a></p>
+ </details>
+ <details><summary>[[成本、未知数和实验范围||Cost, unknowns and scope]]</summary>
+ <p>[[每次按输入 token 数加输出 token 数乘权重计量。B 每单位按 1 计，A 使用滑块上的比例。样例检查费为零。实际表格使用你提供的费用，不再按 token 换算。||One weighted unit per input token, plus the selected weight per output token. B costs 1 per unit. A uses the selected fraction. Sample check fees are zero. Your own tables use the costs you provide, with no token conversion.]]</p>
+ <p>[[分流总额等于先试费用、检查费、重试费用和直接走 B 的费用之和。每条正确结果的成本等于总额除以正确条数。未知结果显示可能范围。已换成 B 的行两边用的是同一条 B，差额为零。||The routed bill adds first attempts, review, retries and direct B calls. Divide the total by the correct count for cost per correct answer. Unknown grades produce ranges. An escalated item uses the same B result on both sides, so its difference is zero.]]</p>
+ <p>[[B 必须从同样的输入独立开始。若 B 收到了 A 的草稿、额外工具返回、不同缓存或不同提示，需另测只用 B 的成本和结果。这里只在打平点下方单独试算统一的错误损失。没有计入延迟、队列或退款。||B must start independently with the same input. If B sees A’s draft, different context, tools or cache, collect an independent baseline instead. A flat penalty is modeled separately under break-even rates. Queue time, refunds and different penalties for different errors are outside the calculation.]]</p></details>
+ <details><summary>[[数据和复算代码||Data and reproducibility]]</summary>
+ <p><a href="@@code/study" target="_blank" rel="noopener noreferrer">[[实验方案与逐条得分||Study plans and scores]] ↗</a> · <a href="@@code" target="_blank" rel="noopener noreferrer">[[源码与命令行||Source and CLI]] ↗</a></p>
+ <p>[[表单实验从固定模板生成数据，用标准答案判定是否重试且只收纯 JSON 是原设计的首要对照。打开网页先显示更容易实际部署的基础检查和允许一层代码框的情况。商品检索实验另用公开数据，两组实验都使用假设价格。||The forms are synthetic. The original primary comparison used a strict answer key. The opening view shows a practical alternative with light checks and one optional fence. Shopping uses a separate public dataset. All prices are hypothetical.]]</p>
+ </details>
+</section>
+</main>
+<footer><div class="wide foot"><span>tryu-ai / Rollout Weight</span><a href="@@repo" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="#main">[[回到顶部||Back to top]] ↑</a></div></footer>
+<script>@@js</script>
+</body></html>

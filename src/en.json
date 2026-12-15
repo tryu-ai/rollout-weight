@@ -19,6 +19,7 @@
   "privacy": "Reads here. No uploads or edits.",
   "noscript": "Enable JavaScript or use the repository’s command line tool.",
   "next": "",
+  "fallback": "Try a smaller model first? Replay a fallback bill with paired outcomes",
   "turns": "One attachment. How many requests carried it? Compare eight local trials",
   "many": "Compare multiple files",
   "find": "Where are the files? What should I check first?",

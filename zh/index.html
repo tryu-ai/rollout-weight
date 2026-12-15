@@ -1028,6 +1028,7 @@ pre {
 <section class="methods" id="method">
 <h2>怎样理解这份结果？</h2>
 <p><a id="turns" href="https://tryu-ai.github.io/rollout-weight/turns/zh/" rel="noreferrer">只附一张图，几次请求带上它？看八组本机对照 ↗</a></p>
+<p><a id="fallback" href="https://tryu-ai.github.io/rollout-weight/fallback/zh/" rel="noreferrer">先用小模型划算吗？看每条答对的成本和逐项得失 ↗</a></p>
 <p><strong>一条线索。</strong> 有位用户报告单个会话文件约 2.7 GiB。要分清是图片反复写入，还是大段工具输出，先点上面两个同样大的合成示例。橙色部分标出重复出现的媒体编码。</p><p><strong>怎么看。</strong> 横轴按文件行号排列，柱高表示这组记录的字节数。白点表示含 <code>compacted</code> 记录。重复按文件顺序判断，支持 <code>payload</code> 内 <code>image_url</code> 、<code>images[]</code> 和 <code>audio_url</code> 中常见的 Base64 图片和音频数据网址。比较编码本身，图像和音频分开判断，不解码媒体。</p><p><strong>边界。</strong> 相同内容重新编码可能不匹配。结果无法说明上传次数、模型费用、故障原因或可释放磁盘空间。不要据此删改会话。每次最多读取 64 GiB 逻辑数据、30 万次媒体载荷，每行最多 5 万次，Zstd 窗口上限 32 MiB。</p>
 <p><a href="https://github.com/tryu-ai/rollout-weight/blob/main/README.zh.md" rel="noreferrer">查看源码与判定规则 ↗</a>　<a href="https://github.com/openai/codex/issues/67805" rel="noreferrer">原始问题报告 ↗</a>　<a href="https://github.com/openai/codex/issues/67674" rel="noreferrer">音频案例 ↗</a></p>
 </section></main>
@@ -2521,7 +2522,11 @@ Copyright 2026 tryu-ai
 Original code and synthetic fixtures are offered under Apache-2.0.
 This independent utility is not affiliated with or endorsed by OpenAI.
 
-The single-file pages and codec/decode.b64 contain a WebAssembly build of the
+The fallback/ calculator includes reduced measurements from Amazon Science's
+Shopping Queries Dataset. See fallback/store/NOTICE for the source and changes.
+Its pages run independently of the session reader and use no decoder.
+
+The session reader pages and codec/decode.b64 contain a WebAssembly build of the
 Zstandard v1.6.0 decoder with a Rollout Weight wrapper. The Zstandard library,
 including its bundled xxHash implementation, is used under its BSD license.
 Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.

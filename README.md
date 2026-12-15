@@ -4,6 +4,8 @@
 
 [Open the inspector](https://tryu-ai.github.io/rollout-weight/) · [中文界面](https://tryu-ai.github.io/rollout-weight/zh/) · [中文说明](README.zh.md) · [How the counts work](METHOD.md)
 
+**Would a smaller model save money?** [Replay a bill](https://tryu-ai.github.io/rollout-weight/fallback/) or [reprice your own CSV](https://tryu-ai.github.io/rollout-weight/fallback/#mine). See how a 23% cheaper bill can cost 37% more per correct answer on fixed forms. Test a [second workload](https://tryu-ai.github.io/rollout-weight/fallback/#market) on 576 product searches. Local Qwen3 outcomes, hypothetical rates and a [standalone CLI](fallback/README.md).
+
 **Unexpected quota change?** [Compare two readings](https://tryu-ai.github.io/rollout-weight/meters/#pair) or [inspect a closed local log](https://tryu-ai.github.io/rollout-weight/meters/#mine) for meter switches, reset changes and gaps. See how two different sets of headers can yield the same saved readings in [108 fixed local replies](meters/study/README.md). [Offline and CLI guide](meters/README.md)
 
 **Thread won’t open?** [Read the last messages](https://tryu-ai.github.io/rollout-weight/last/), find a decision and edit selected lines into a plain-text note. The sample has a broken final line and three readable messages. Save the offline page before using sensitive logs. [Formats, privacy and limits](last/README.md)

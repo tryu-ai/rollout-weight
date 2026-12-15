@@ -1,0 +1,12 @@
+This subdirectory contains reduced measurements and labels on a selected portion of
+Amazon Science, Shopping Queries Dataset (ESCI), revision 7916cdf6ab75a462e77f20ab40428a10923998d5.
+Original notice
+Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+Source https://github.com/amazon-science/esci-data
+Apache License, Version 2.0. See the repository license.
+
+Modifications by tryu-ai
+Selected two batches of 288 pairs, replaced identifiers with study ordinals, removed all search
+and catalog text and appended model-token counts and classification outcomes.
+The original authors have not endorsed or evaluated this application.

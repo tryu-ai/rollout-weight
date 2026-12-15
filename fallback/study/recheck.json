@@ -1,0 +1,51 @@
+{
+  "hash": "957d9d63202d600c9be1cc178bc328864f41dce8db3f4133db820205c03e41a6",
+  "rows": 1728,
+  "repeat_check": {
+    "a": {
+      "compared": 288,
+      "same": 288
+    },
+    "m": {
+      "compared": 288,
+      "same": 288
+    },
+    "b": {
+      "compared": 288,
+      "same": 288
+    }
+  },
+  "a": {
+    "first": {
+      "median_ms": 46.602
+    },
+    "test": {
+      "median_ms": 47.544
+    },
+    "repeat": {
+      "median_ms": 47.424
+    }
+  },
+  "m": {
+    "first": {
+      "median_ms": 85.5
+    },
+    "test": {
+      "median_ms": 86.275
+    },
+    "repeat": {
+      "median_ms": 85.874
+    }
+  },
+  "b": {
+    "first": {
+      "median_ms": 198.893
+    },
+    "test": {
+      "median_ms": 201.83
+    },
+    "repeat": {
+      "median_ms": 200.089
+    }
+  }
+}

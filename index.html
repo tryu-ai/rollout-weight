@@ -1028,6 +1028,7 @@ pre {
 <section class="methods" id="method">
 <h2>What do the numbers mean?</h2>
 <p><a id="turns" href="https://tryu-ai.github.io/rollout-weight/turns/" rel="noreferrer">One attachment. How many requests carried it? Compare eight local trials ↗</a></p>
+<p><a id="fallback" href="https://tryu-ai.github.io/rollout-weight/fallback/" rel="noreferrer">Try a smaller model first? Replay a fallback bill with paired outcomes ↗</a></p>
 <p><strong>A clue.</strong> A public issue describes one session file around 2.7 GiB. How much is repeated media? How much is tool output? Switch between the two equal-size synthetic examples above. Orange marks repeated media.</p><p><strong>Reading the chart.</strong> Bars follow line order and show bytes per group of lines. A dot marks a group with a <code>compacted</code> record. Repeats follow the first occurrence of a matching Base64 image or audio payload in <code>image_url</code>, <code>images[]</code> or <code>audio_url</code> fields under <code>payload</code>. Images and audio are counted separately. No media is decoded.</p><p><strong>Limits.</strong> Re-encoding a file can change the match. These counts cannot establish uploads, cost, cause or recoverable disk space. Keep session files intact. Up to 64 GiB logical data, 300,000 media occurrences per file, 50,000 per line and a 32 MiB Zstd window.</p>
 <p><a href="https://github.com/tryu-ai/rollout-weight/blob/main/README.md" rel="noreferrer">Source and matching rules ↗</a>　<a href="https://github.com/openai/codex/issues/67805" rel="noreferrer">Original issue ↗</a>　<a href="https://github.com/openai/codex/issues/67674" rel="noreferrer">Audio report ↗</a></p>
 </section></main>
@@ -2521,7 +2522,11 @@ Copyright 2026 tryu-ai
 Original code and synthetic fixtures are offered under Apache-2.0.
 This independent utility is not affiliated with or endorsed by OpenAI.
 
-The single-file pages and codec/decode.b64 contain a WebAssembly build of the
+The fallback/ calculator includes reduced measurements from Amazon Science's
+Shopping Queries Dataset. See fallback/store/NOTICE for the source and changes.
+Its pages run independently of the session reader and use no decoder.
+
+The session reader pages and codec/decode.b64 contain a WebAssembly build of the
 Zstandard v1.6.0 decoder with a Rollout Weight wrapper. The Zstandard library,
 including its bundled xxHash implementation, is used under its BSD license.
 Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.

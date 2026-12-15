@@ -4,6 +4,8 @@
 
 [直接使用](https://tryu-ai.github.io/rollout-weight/zh/) · [English](README.md) · [统计口径与复现](METHOD.md)
 
+**先试小模型，划算吗？** [看 288 条表单](https://tryu-ai.github.io/rollout-weight/fallback/zh/)，在一种价格假设下，账单少了 23%，答对一条贵 37%。[换 576 组商品检索试试](https://tryu-ai.github.io/rollout-weight/fallback/zh/#market)，或[在本机核对 CSV](https://tryu-ai.github.io/rollout-weight/fallback/zh/#mine)。附 [Qwen3 逐次实验及命令行](fallback/README.zh.md)。
+
 **额度突然变了？** [核对两个读数](https://tryu-ai.github.io/rollout-weight/meters/zh/#pair)，或[查一份本地日志](https://tryu-ai.github.io/rollout-weight/meters/zh/#mine)。看哪里换了额度标识、重置时间，或漏了记录。两版客户端的[108 次本机固定回复](meters/study/README.md)解释了为什么只看已保存的读数，可能看不到另一组额度发生的变化。[离线与命令行](meters/README.zh.md)
 
 **会话卡住了？** [读出最近的消息](https://tryu-ai.github.io/rollout-weight/last/zh/)。选一份已停止写入的本地日志，查一句旧话，勾选几条整理成可删改的纯文本。示例最后一行已损坏，前面三条仍能读出。原文可能含隐私，请先保存离线版。[支持范围与限制](last/README.zh.md)

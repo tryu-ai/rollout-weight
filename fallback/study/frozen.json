@@ -1,0 +1,59 @@
+{
+  "holdout_sha256": "e5337b33451a359d55a14bd6930878d96f1c9f73d6cd9f607c773f15ae747316",
+  "policy": {
+    "amend-02": {
+      "net": "b",
+      "protect": "b"
+    },
+    "amend-05": {
+      "net": "b",
+      "protect": "b"
+    },
+    "amend-10": {
+      "net": "b",
+      "protect": "b"
+    },
+    "amend-16": {
+      "net": "b",
+      "protect": "b"
+    },
+    "bid-02": {
+      "net": "b",
+      "protect": "b"
+    },
+    "bid-04": {
+      "net": "m",
+      "protect": "b"
+    },
+    "bid-08": {
+      "net": "m",
+      "protect": "b"
+    },
+    "bid-12": {
+      "net": "m",
+      "protect": "b"
+    },
+    "receive-01": {
+      "net": "m",
+      "protect": "m"
+    },
+    "receive-03": {
+      "net": "b",
+      "protect": "b"
+    },
+    "receive-06": {
+      "net": "b",
+      "protect": "b"
+    },
+    "receive-10": {
+      "net": "b",
+      "protect": "b"
+    }
+  },
+  "replaced": [
+    [
+      "receive-01-38",
+      "receive-01-48"
+    ]
+  ]
+}
